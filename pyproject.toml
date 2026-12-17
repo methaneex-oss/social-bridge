@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "social-bridge"
+version = "2.0.0"
+description = "Free, open-source social publishing bridge: post to YouTube, Instagram, TikTok, X/Twitter and Facebook Pages from your own device via official APIs — no paid connectors, no subscriptions."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "methaneex-oss", email = "oss@methaneex.dev" },
+]
+keywords = ["youtube", "instagram", "tiktok", "twitter", "facebook", "social-media", "api", "automation", "mcp", "claude-code"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Communications :: Social Media",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Multimedia :: Video",
+]
+
+[project.scripts]
+social-bridge = "social_bridge.cli.main:main"
+social-bridge-mcp = "social_bridge.mcp.server:main"
+social-bridge-web = "social_bridge.web.server:main"
+
+[tool.setuptools.packages.find]
+include = ["social_bridge*"]
+
+[project.urls]
+Homepage = "https://github.com/methaneex-oss/social-bridge"
+Documentation = "https://github.com/methaneex-oss/social-bridge#readme"
+Bug Tracker = "https://github.com/methaneex-oss/social-bridge/issues"
