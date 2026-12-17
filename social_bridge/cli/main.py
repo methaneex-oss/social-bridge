@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from social_bridge.platforms.youtube import YouTubePlatform
 from social_bridge.cli.colors import *
-from social_bridge.cli.ai_features import AISocialAnalyzer, AITitleGenerator, PlatformComparator
+from social_bridge.cli.ai_features import AISocialAnalyzer, AITitleGenerator, PlatformComparator, RealAIAnalyzer
 
 
 def cmd_status(args):
@@ -57,19 +57,27 @@ def cmd_auth(args):
 
 
 def cmd_analyze(args):
-    """Analyze a video title using AI."""
-    print(f"\n{subheader('🎯 Title Analysis')}")
-    result = AISocialAnalyzer.analyze_title(args.title, args.platform)
-    
+    """Analyze a video title (heuristic or real AI)."""
+    ai_provider = RealAIAnalyzer()
+
+    if args.ai:
+        print(f"\n{subheader('🤖 Real AI Title Analysis (Powered by ' + str(ai_provider.provider or 'OpenAI/Anthropic') + ')')}")
+        result = ai_provider.analyze_title_ai(args.title, args.platform)
+    else:
+        print(f"\n{subheader('🎯 Title Analysis (Heuristic — Free, Offline)')}")
+        result = AISocialAnalyzer.analyze_title(args.title, args.platform)
+
     print(f"\n{bullet(f'Title: {result[\"title\"]}')}")
     print(f"  {bullet(f'Length: {result[\"length\"]} chars | Words: {result[\"word_count\"]}')}")
-    print(f"  {bullet(f'Score: {result[\"score\"]}/100')} {info('AI-powered analysis')}")
-    
+
+    ai_indicator = f"{info('🤖 REAL AI')}" if result.get("ai_used") else f"{info('🧠 Heuristic')}"
+    print(f"  {bullet(f'Score: {result[\"score\"]}/100')} {ai_indicator}")
+
     if result["issues"]:
         print(f"\n  {subheader('Issues:')}")
         for issue in result["issues"]:
             print(f"    {error(issue)}")
-    
+
     if result["suggestions"]:
         print(f"\n  {subheader('Suggestions:')}")
         for sug in result["suggestions"]:
@@ -77,13 +85,27 @@ def cmd_analyze(args):
 
 
 def cmd_titles(args):
-    """Generate AI title suggestions."""
-    print(f"\n{subheader(f'💡 AI Title Generator — Topic: {args.topic}')}")
-    titles = AITitleGenerator.generate_batch(args.topic)
-    
-    print(f"\n{CLITABLE(['Formula', 'AI-Generated Title'])}")
-    for formula, title in titles.items():
-        print(f"  {bullet(f'{formula:15} → \"{title}\"', marker='→')}")
+    """Generate title suggestions (heuristic or real AI)."""
+    ai_provider = RealAIAnalyzer()
+
+    if args.ai:
+        print(f"\n{subheader(f'🤖 Real AI Title Generator — Topic: {args.topic}')}")
+        titles = ai_provider.suggest_title_ai(args.topic, args.platform)
+        print(f"\n{CLITABLE(['#', 'AI-Generated Title'])}")
+        for i, title in enumerate(titles, 1):
+            print(f"  {bullet(f'{i}. \"{title}\"', marker='→')}")
+    else:
+        print(f"\n{subheader(f'💡 Title Generator (Heuristic Formulas) — Topic: {args.topic}')}")
+        titles = AITitleGenerator.generate_batch(args.topic)
+
+        print(f"\n{CLITABLE(['Formula', 'Title'])}")
+        for formula, title in titles.items():
+            print(f"  {bullet(f'{formula:15} → \"{title}\"', marker='→')}")
+
+    if not ai_provider.client:
+        print(f"\n  {warning('💡 To use real AI, create secrets/ai_provider.json:')}")
+        print(f"      {{ \"provider\": \"openai\", \"api_key\": \"sk-...\" }}")
+        print(f"      {{ \"provider\": \"anthropic\", \"api_key\": \"sk-ant-...\" }}")
 
 
 def cmd_compare(args):
@@ -136,14 +158,18 @@ def main():
     auth_parser.add_argument("platform", choices=["youtube", "instagram", "tiktok", "x", "facebook"])
 
     # Analyze title (AI)
-    analyze_parser = subparsers.add_parser("analyze", help="AI-analyze a video title")
+    analyze_parser = subparsers.add_parser("analyze", help="Analyze a video title")
     analyze_parser.add_argument("title", help="Video title to analyze")
     analyze_parser.add_argument("--platform", choices=["youtube", "instagram", "tiktok", "x", "facebook"],
                                default="youtube")
+    analyze_parser.add_argument("--ai", action="store_true",
+                               help="Use real AI (requires secrets/ai_provider.json with OpenAI/Anthropic key)")
 
     # Generate titles (AI)
-    titles_parser = subparsers.add_parser("titles", help="Generate AI title suggestions")
+    titles_parser = subparsers.add_parser("titles", help="Generate title suggestions")
     titles_parser.add_argument("topic", help="Video topic")
+    titles_parser.add_argument("--ai", action="store_true",
+                               help="Use real AI (requires secrets/ai_provider.json with OpenAI/Anthropic key)")
 
     # Compare
     subparsers.add_parser("compare", help="Social Bridge vs OOTTO/Composio")

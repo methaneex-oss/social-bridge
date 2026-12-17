@@ -1,6 +1,10 @@
 """AI-powered features for Social Bridge CLI - Title optimization, SEO, Analytics."""
 
 from typing import List, Dict, Optional
+from pathlib import Path
+import json
+import os
+
 from .colors import *
 
 
@@ -149,3 +153,122 @@ class PlatformComparator:
             for k, v in features.items():
                 print(f"  {bullet(f'{k}: {v}')}")
             print()
+
+class RealAIAnalyzer:
+    """Optional real AI analysis using user-provided OpenAI/Anthropic API key."""
+    
+    def __init__(self):
+        self.key_file = Path("secrets/ai_provider.json")
+        self.provider = None
+        self.client = None
+        
+        if self.key_file.exists():
+            try:
+                data = json.loads(self.key_file.read_text(encoding="utf-8"))
+                self.provider = data.get("provider")
+                self.key = data.get("api_key")
+                
+                if self.provider == "openai" and self.key:
+                    import openai
+                    openai.api_key = self.key
+                    self.client = openai.ChatCompletion
+                    
+                elif self.provider == "anthropic" and self.key:
+                    import anthropic
+                    self.client = anthropic.Anthropic(api_key=self.key)
+            except Exception:
+                pass
+    
+    def analyze_title_ai(self, title: str, platform: str = "youtube") -> Dict[str, any]:
+        """Analyze title using real LLM if available, fallback to heuristics."""
+        # Try real AI first
+        if self.client and self.provider:
+            try:
+                if self.provider == "openai":
+                    response = self.client.create(
+                        model="gpt-3.5-turbo",
+                        messages=[{"role": "user", "content": f"""Analyze this YouTube video title for SEO and click-through rate.
+
+Title: "{title}"
+
+Return a JSON with:
+- "score": number 0-100 (SEO + CTR potential)
+- "issues": array of strings (max 3 most important issues)
+- "suggestions": array of strings (max 3 best improvements)
+
+Only return valid JSON, no prose, no markdown, no explanation.
+"""}]
+                    )
+                    result = json.loads(response.choices[0].message.content)
+                    return {"ai_used": True, "score": result.get("score", 0), 
+                            "issues": result.get("issues", []), 
+                            "suggestions": result.get("suggestions", [])}
+                
+                elif self.provider == "anthropic":
+                    response = self.client.messages.create(
+                        model="claude-3-haiku-20240307",
+                        max_tokens=300,
+                        messages=[{"role": "user", "content": f"""Analyze this YouTube video title for SEO and click-through rate.
+
+Title: "{title}"
+
+Return a JSON with:
+- "score": number 0-100 (SEO + CTR potential)
+- "issues": array of strings (max 3 most important issues)  
+- "suggestions": array of strings (max 3 best improvements)
+
+Only return valid JSON, no prose, no markdown, no explanation.
+"""}]
+                    )
+                    content = response.content[0].text
+                    result = json.loads(content)
+                    return {"ai_used": True, "score": result.get("score", 0),
+                            "issues": result.get("issues", []), 
+                            "suggestions": result.get("suggestions", [])}
+            except Exception:
+                pass  # Fallback to heuristics
+        
+        # Fallback to heuristic analysis
+        from social_bridge.cli.ai_features import AISocialAnalyzer
+        return {"ai_used": False, **AISocialAnalyzer.analyze_title(title, platform)}
+    
+    def suggest_title_ai(self, topic: str, platform: str = "youtube", count: int = 5) -> List[str]:
+        """Generate title suggestions using real LLM if available."""
+        if not self.client or not self.provider:
+            from .ai_features import AITitleGenerator
+            return AITitleGenerator.generate_batch(topic)[:count]
+        
+        try:
+            if self.provider == "openai":
+                response = self.client.create(
+                    model="gpt-3.5-turbo",
+                    messages=[{"role": "user", "content": f"""Generate {count} YouTube video titles about {topic}.
+
+Return a JSON array of strings only, like:
+["How to topic for beginners", "topic mistakes to avoid", "ultimate topic tutorial"]
+
+No prose, no explanation, no JSON keys, no markdown.
+"""}]
+                )
+                result = json.loads(response.choices[0].message.content)
+                return result if isinstance(result, list) else result[:count]
+                
+            elif self.provider == "anthropic":
+                response = self.client.messages.create(
+                    model="claude-3-haiku-20240307",
+                    max_tokens=500,
+                    messages=[{"role": "user", "content": f"""Generate {count} YouTube video titles about {topic}.
+
+Return a JSON array of strings only, like:
+["How to topic for beginners", "topic mistakes to avoid", "ultimate topic tutorial"]
+
+No prose, no explanation, no JSON keys, no markdown.
+"""}]
+                )
+                content = response.content[0].text
+                result = json.loads(content)
+                return result if isinstance(result, list) else result[:count]
+        except Exception:
+            from .ai_features import AITitleGenerator
+            return AITitleGenerator.generate_batch(topic)[:count]
+
