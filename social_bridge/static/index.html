@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Social Bridge Dashboard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,Arial,sans-serif;background:#0d1117;color:#e6e6e6;padding:0}.wrap{max-width:960px;margin:0 auto;padding:20px}.sidebar{width:220px;float:left;margin-right:20px;padding-right:20px;border-right:1px solid #30363d}.sidebar a{display:block;color:#fff;text-decoration:none;margin:8px 0;font-size:13px;border-bottom:1px solid #323a45;padding:8px 0}.sidebar a:hover,.sidebar a.active{background:#34d399;color:#04241a}.main{margin-left:240px}.section{margin-bottom:30px}.section h2{color:#fff;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid #30363d}.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px}.card h3{margin:0 0 10px;font-size:13px;color:#8b949e;text-transform:uppercase;letter-spacing:.1em}.input{width:100%;background:#0a1230;color:#e6e6e6;border:1px solid #323a45;padding:10px;margin:8px 0}.btn{background:#34d399;color:#04241a;border:0;border-radius:8px;padding:8px 16px;font-weight:700;font-size:12px;cursor:pointer}.btn:hover{filter:brightness(1.1)}.tag{display:inline-block;padding:2px 5px;border-radius:4px;font-size:11px;background:#21262d;color:#8b949e;margin-right:3px}.badge{display:inline-block;padding:3px 6px;border-radius:4px;font-size:11px;background:#21262d;color:#c9d1d9}.badge.primary{background:#34d399}.badge.secondary{background:#7c3aed}.footer{color:#6e7681;font-size:11px;margin-top:20px;padding-top:15px;border-top:1px solid #30363d}.clearfix::after{content:"";clear:both;display:table}.muted{color:#6e7681}.center{text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap clearfix">
+  <aside class="sidebar">
+    <h3 style="margin:0 0 12px;padding:8px 12px;border-bottom:1px solid #323a45;color:#34d399">Social Bridge</h2>
+    <nav>
+      <a href="#overview" class="active">Overview</a>
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#setup">Setup</a>
+    </nav>
+  </aside>
+  <main class="main">
+    <section class="section" id="overview"><h2>Overview</h2><p>Free self-hosted social publishing. Post to YouTube, Instagram, TikTok, X, Facebook. Official APIs. No paid connector. Tokens stay on your device. Forever free.</p></section>
+
+    <section class="section" id="features"><h2>Features</h2><div class="row"><div class="card"><h3>▶ Publish</h3><ul><li>YouTube videos &amp; Shorts</li><li>Instagram Reels &amp; Posts</li><li>TikTok videos</li><li>X/Twitter posts &amp; threads</li><li>Facebook Pages</li></ul></div><div class="card"><h3>📊 Analytics</h3><ul><li>Post insights &amp; engagement</li><li>Comment monitoring</li><li>Keyword auto-reply &amp; DM</li><li>Follow-gate enforcement</li></ul></div><div class="card"><h3>🔑 Keys &amp; Setup</h3><input class="input" type="text" value="social-bridge auth youtube" readonly><button class="btn" onclick="navigator.clipboard?navigator.clipboard.writeText(this.previousElementSibling.value):this.previousElementSibling.select();document.execCommand('copy')">Copy</button><p class="center small">One-time setup done once</p></div></div></section>
+
+    <section class="section" id="pricing"><h2>Pricing</h2><div class="row"><div class="card center"><div class="badge primary">Social Bridge</div><div>$0 / month</div><div>Self-hosted. Free forever.</div></div><div class="card center"><div class="badge secondary">OOTTO / Composio</div><div>$29–99 / month</div><div>Tokens on their servers.</div></div></section>
+
+    <section class="section" id="setup"><h2>Setup (3 Steps)</h2><div class="row"><div class="card"><h3>Step 1: Auth</h3><button class="btn" style="width:100%" onclick="window.open('https://console.cloud.google.com','_blank')">YouTube OAuth</button><p class="center small">Token saved to: <code>secrets/google_token.json</code></p></div><div class="card"><h3>Step 2: Auth</h3><button class="btn" style="width:100%" onclick="window.open('https://developers.facebook.com','_blank')">Instagram OAuth</button><p class="center small">Token saved to: <code>secrets/meta_token.json</code></p></div></div></section>
+</main>
+</div>
+
+<footer class="footer"><div class="center">🤖 <strong>Social Bridge</strong> — Free, self-hosted, no subscriptions.</div><div class="center">🔗 <a href="https://github.com/methaneex-oss/social-bridge" target="_blank">GitHub</a> | <code>pip install social-bridge</code></div></footer>
+
+<script>document.querySelectorAll('.sidebar a').forEach(a=>a.addEventListener('click',()=>{document.querySelectorAll('.sidebar a.active').forEach(x=>x.classList.remove('active'));a.classList.add('active')}))</script>
+</body>
+</html>

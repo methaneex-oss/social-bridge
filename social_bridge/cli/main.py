@@ -73,14 +73,14 @@ def cmd_analyze(args):
     ai_indicator = f"{info('🤖 REAL AI')}" if result.get("ai_used") else f"{info('🧠 Heuristic')}"
     print(f"  {bullet(f'Score: {result[\"score\"]}/100')} {ai_indicator}")
 
-    if result["issues"]:
+    if result['issues']:
         print(f"\n  {subheader('Issues:')}")
-        for issue in result["issues"]:
+        for issue in result['issues']:
             print(f"    {error(issue)}")
 
-    if result["suggestions"]:
+    if result['suggestions']:
         print(f"\n  {subheader('Suggestions:')}")
-        for sug in result["suggestions"]:
+        for sug in result['suggestions']:
             print(f"    {info(sug)}")
 
 
