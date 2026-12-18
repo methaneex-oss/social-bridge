@@ -217,3 +217,108 @@ class InstagramPlatform:
             f"{media_id}",
             params={"fields": "status_code,status,code,error_message"},
         )
+
+    def get_recent_media(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Get recent media posted by the connected Instagram account.
+
+        Args:
+            limit: Maximum number of media items to return.
+
+        Returns:
+            List of media dicts with id, caption, media_url, timestamp, permalink.
+        """
+        response = self._api_request(
+            "GET",
+            f"{self.ig_user_id}/media",
+            params={
+                "fields": "id,caption,media_url,permalink,timestamp",
+                "limit": limit,
+            },
+        )
+        return response.get("data", [])
+
+    def get_comments(
+        self,
+        media_id: str,
+        limit: int = 50,
+    ) -> List[Dict[str, Any]]:
+        """Get comments on a media object.
+
+        Args:
+            media_id: The Instagram media ID.
+            limit: Maximum number of comments to return.
+
+        Returns:
+            List of comment dicts with id, text, username, user_id, timestamp, like_count.
+        """
+        response = self._api_request(
+            "GET",
+            f"{media_id}/comments",
+            params={
+                "fields": "id,text,username,from,timestamp,like_count",
+                "limit": limit,
+            },
+        )
+        comments = response.get("data", [])
+        normalized = []
+        for c in comments:
+            user = c.get("from", {})
+            normalized.append({
+                "id": c.get("id"),
+                "text": c.get("text", ""),
+                "username": c.get("username", user.get("username", "unknown")),
+                "user_id": user.get("id", ""),
+                "timestamp": c.get("timestamp", ""),
+                "like_count": c.get("like_count", 0),
+            })
+        return normalized
+
+    def reply_to_comment(self, comment_id: str, message: str) -> Dict[str, Any]:
+        """Reply to an Instagram comment.
+
+        Args:
+            comment_id: The comment ID to reply to.
+            message: Reply text.
+
+        Returns:
+            Dict with reply ID and status.
+        """
+        response = self._api_request(
+            "POST",
+            f"{self.ig_user_id}/comments",
+            data={
+                "comment_id": comment_id,
+                "message": message,
+            },
+        )
+        return {
+            "reply_id": response.get("id"),
+            "comment_id": comment_id,
+            "status": "sent",
+        }
+
+    def send_dm(self, recipient_id: str, message: str) -> Dict[str, Any]:
+        """Send a direct message (DM) via Instagram Messenger API.
+
+        Requires instagram_manage_messages permission on the Page token.
+
+        Args:
+            recipient_id: Instagram user ID of the recipient.
+            message: DM text.
+
+        Returns:
+            Dict with message ID and status.
+        """
+        response = self._api_request(
+            "POST",
+            f"{self.page_id}/messages",
+            data={
+                "recipient": {"id": recipient_id},
+                "message": {"text": message},
+            },
+        )
+        return {
+            "message_id": response.get("message_id"),
+            "recipient_id": recipient_id,
+            "status": "sent",
+        }
