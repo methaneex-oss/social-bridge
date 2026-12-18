@@ -218,6 +218,37 @@ class InstagramPlatform:
             params={"fields": "status_code,status,code,error_message"},
         )
 
+    def _is_user_following_target(self, user_id: str, target_user_id: str) -> bool:
+        """Check if an Instagram user follows a target user/account.
+
+        Uses the Meta Graph API to check the user's following list.
+        This is best-effort and may be rate-limited or fail if permissions
+        are insufficient.
+
+        Args:
+            user_id: The Instagram user ID to check.
+            target_user_id: The Instagram user ID of the target account.
+
+        Returns:
+            True if the user appears to follow the target, False otherwise.
+        """
+        try:
+            # Check the user's following list for the target
+            # Graph API: /{user-id}/follows
+            response = self._api_request(
+                "GET",
+                f"{user_id}/follows",
+                params={"limit": 100},
+            )
+            followers_list = response.get("data", [])
+            following_ids = {str(f.get("id", "")) for f in followers_list if f.get("id")}
+            return target_user_id in following_ids
+        except Exception as e:
+            log.debug(f"Could not check follow status: {e}")
+            # Best-effort: if we can't determine, return False
+            # (automation will fall back to asking user to follow)
+            return False
+
     def get_recent_media(self, limit: int = 10) -> List[Dict[str, Any]]:
         """Get recent media posted by the connected Instagram account.
 

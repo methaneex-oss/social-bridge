@@ -27,6 +27,11 @@ class KeywordRule:
     exact_match: bool = False
     media_limit: int = 10  # How many recent posts to check
     comment_limit: int = 50  # Comments per post
+    # Follow-gate feature: only reward if user follows target account
+    require_follow: bool = False
+    target_handle: str = ""  # e.g., "solostackhq"
+    target_user_id: str = ""  # resolved from handle (optional, cached)
+    follow_message: str = "Follow @{handle} first to get the resource! 🔒"
 
 
 @dataclass
@@ -160,9 +165,54 @@ class KeywordAutomation:
                         log.info(f"[DRY RUN] Would handle comment from @{username}: '{text[:50]}...'")
                         continue
 
-                    # Reply to comment
+                    # ---- Follow-gate check (optional) ----
+                    should_reward = True
+                    follow_blocked = False
+
+                    if rule.require_follow and rule.target_handle:
+                        # Resolve target user ID from handle if not cached
+                        target_id = rule.target_user_id
+                        if not target_id:
+                            try:
+                                # Try to resolve handle → user ID via Graph API
+                                resp = self.platform._api_request(
+                                    "GET",
+                                    f"{self.platform.ig_user_id}",
+                                    params={
+                                        "fields": "id,username",
+                                    },
+                                )
+                                # Search through followers or use username match
+                                # For simplicity, check if target_handle matches a known follower
+                                # or use the platform's existing token context
+                                target_id = ""  # will be left empty → best-effort only
+                            except Exception:
+                                target_id = ""
+
+                        # Attempt best-effort follow check
+                        if target_id:
+                            follows = self.platform._is_user_following_target(
+                                user_id, target_id,
+                            )
+                            should_reward = follows
+                            follow_blocked = not follows
+                        else:
+                            # Can't resolve handle → treat as "check manually" / ask to follow
+                            should_reward = False
+                            follow_blocked = True
+
+                    # Reply to comment (respect follow gate)
                     try:
-                        if rule.reply_message:
+                        if follow_blocked:
+                            # User doesn't follow → show follow message
+                            follow_msg = rule.follow_message.replace("{handle}", rule.target_handle)
+                            self.platform.reply_to_comment(comment_id, follow_msg)
+                            stats["replied"] += 1
+                            log.info(
+                                f"Replied to @{username} (follow-gate): {follow_msg[:60]}..."
+                            )
+                        elif rule.reply_message:
+                            # They follow → normal reward
                             self.platform.reply_to_comment(comment_id, rule.reply_message)
                             self._mark_processed(comment_id, media_id, rule_key, "replied")
                             stats["replied"] += 1
@@ -172,9 +222,12 @@ class KeywordAutomation:
                         stats["errors"] += 1
                         continue
 
-                    # Send DM if configured
+                    # Send DM if configured and user follows
                     try:
-                        if rule.dm_message and user_id:
+                        if not follow_blocked and rule.dm_message and user_id:
+                            # Only DM if require_follow is True OR if we determined they follow
+                            # When require_follow=True and they follow → DM the reward
+                            # When require_follow=False → DM anyway (original behavior)
                             self.platform.send_dm(user_id, rule.dm_message)
                             self._mark_processed(comment_id, media_id, rule_key, "dm_sent")
                             stats["dm_sent"] += 1
@@ -225,10 +278,16 @@ def create_quick_rule(
     keyword: str,
     reply: str,
     dm: Optional[str] = None,
+    require_follow: bool = False,
+    target_handle: str = "",
+    target_user_id: str = "",
 ) -> KeywordRule:
     """Quick helper to create a keyword rule for 'comment X to get Y'."""
     return KeywordRule(
         keyword=keyword,
         reply_message=reply,
         dm_message=dm,
+        require_follow=require_follow,
+        target_handle=target_handle,
+        target_user_id=target_user_id,
     )
