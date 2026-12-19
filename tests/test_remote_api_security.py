@@ -13,6 +13,23 @@ class RemoteAPISecurityTests(unittest.TestCase):
         self.assertFalse(validate_bind_host("127.0.0.1"))
         self.assertFalse(validate_bind_host("localhost"))
 
+    def test_loopback_reverse_proxy_opt_in_requires_tls_and_api_key(self):
+        with patch.dict(os.environ, {
+            "SOCIAL_BRIDGE_ALLOW_REMOTE": "true",
+        }, clear=True):
+            with self.assertRaisesRegex(ValueError, "TLS"):
+                validate_bind_host("127.0.0.1")
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.dict(os.environ, {
+                "SOCIAL_BRIDGE_ALLOW_REMOTE": "true",
+                "SOCIAL_BRIDGE_TLS_TERMINATED": "true",
+                "SOCIAL_BRIDGE_DATABASE": temp + "/proxy.sqlite3",
+            }, clear=True):
+                with self.assertRaisesRegex(ValueError, "active API key"):
+                    validate_bind_host("127.0.0.1")
+                APIKeyStore().create("proxy", ["admin"])
+                self.assertTrue(validate_bind_host("127.0.0.1"))
+
     def test_api_key_scopes_are_enforced_per_endpoint(self):
         with tempfile.TemporaryDirectory() as temp:
             store = APIKeyStore(temp + "/keys.sqlite3")
