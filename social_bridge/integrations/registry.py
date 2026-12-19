@@ -159,7 +159,8 @@ def validate_arguments(schema: Mapping[str, Any], value: dict[str, Any], path: s
         expected = error.validator_value
         if isinstance(expected, list):
             expected = " or ".join(expected)
-        raise ValueError(f"{location} must be {expected}")
+        article = "an" if expected in ("integer", "object", "array") else "a"
+        raise ValueError(f"{location} must be {article} {expected}")
     if error.validator == "enum":
         raise ValueError(
             f"{location} must be one of: {', '.join(map(str, error.validator_value))}"
