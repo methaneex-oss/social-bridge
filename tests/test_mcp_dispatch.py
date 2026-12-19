@@ -190,7 +190,8 @@ class MCPDispatchTests(unittest.TestCase):
             })
         self.assertEqual(response["id"], 9)
         self.assertTrue(response["result"]["isError"])
-        self.assertIn("provider execution failed", response["result"]["content"][0]["text"])\n        self.assertNotIn("offline", response["result"]["content"][0]["text"])
+        self.assertIn("provider execution failed", response["result"]["content"][0]["text"])
+        self.assertNotIn("offline", response["result"]["content"][0]["text"])
 
 
 if __name__ == "__main__":
