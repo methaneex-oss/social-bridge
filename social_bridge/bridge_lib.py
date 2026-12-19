@@ -43,8 +43,8 @@ def save_json(name, data):
         pass
 
 
-def _write_curl_headers(path, headers):
-    """Write request headers to a private curl config file, not process arguments."""
+def _write_curl_headers(path, headers, *, url=None, form_fields=None):
+    """Write private curl configuration, keeping credentials and signed URLs out of argv."""
     lines = []
     for key, value in headers.items():
         if not isinstance(key, str) or not isinstance(value, str):
@@ -52,6 +52,10 @@ def _write_curl_headers(path, headers):
         if any(char in key or char in value for char in ("\r", "\n")):
             raise ValueError("HTTP header names and values must not contain newlines")
         lines.append("header = " + json.dumps(f"{key}: {value}"))
+    for field in form_fields or ():
+        lines.append("form = " + json.dumps(field))
+    if url is not None:
+        lines.append("url = " + json.dumps(url))
     Path(path).write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -97,7 +101,7 @@ def http(method, url, data=None, headers=None, form=False, params=None):
         header_config = os.path.join(td, "curl-headers.conf")
         body_path = os.path.join(td, "body")
         response_headers_path = os.path.join(td, "response-headers")
-        _write_curl_headers(header_config, h)
+        _write_curl_headers(header_config, h, url=url)
         try:
             os.chmod(header_config, 0o600)
         except OSError:
@@ -115,7 +119,6 @@ def http(method, url, data=None, headers=None, form=False, params=None):
             except OSError:
                 pass
             cmd += ["--data-binary", f"@{data_path}"]
-        cmd.append(url)
         out = subprocess.run(cmd, capture_output=True, text=True)
         if out.returncode != 0:
             raise RuntimeError(f"HTTP transport failed (curl exit {out.returncode})")
@@ -149,7 +152,21 @@ def http_multipart(method, url, fields=None, files=None, headers=None):
             key: value for key, value in (headers or {}).items()
             if key.lower() != "content-type"
         }
-        _write_curl_headers(header_config, safe_headers)
+        form_fields = []
+        for key, value in (fields or {}).items():
+            form_fields.append(f"{key}={value}")
+        for field, file_info in (files or {}).items():
+            filename, content, content_type = file_info
+            file_path = os.path.join(td, f"upload-{len(os.listdir(td))}")
+            Path(file_path).write_bytes(content)
+            try:
+                os.chmod(file_path, 0o600)
+            except OSError:
+                pass
+            form_fields.append(f"{field}=@{file_path};filename={filename};type={content_type}")
+        _write_curl_headers(
+            header_config, safe_headers, url=url, form_fields=form_fields,
+        )
         try:
             os.chmod(header_config, 0o600)
         except OSError:
@@ -159,18 +176,6 @@ def http_multipart(method, url, fields=None, files=None, headers=None):
             "-X", method.upper(), "-D", response_headers_path,
             "-o", body_path, "-w", "%{http_code}",
         ]
-        for key, value in (fields or {}).items():
-            cmd += ["-F", f"{key}={value}"]
-        for field, file_info in (files or {}).items():
-            filename, content, content_type = file_info
-            file_path = os.path.join(td, f"upload-{len(os.listdir(td))}")
-            Path(file_path).write_bytes(content)
-            try:
-                os.chmod(file_path, 0o600)
-            except OSError:
-                pass
-            cmd += ["-F", f"{field}=@{file_path};filename={filename};type={content_type}"]
-        cmd.append(url)
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode != 0:
             raise RuntimeError(f"HTTP multipart transport failed (curl exit {result.returncode})")
