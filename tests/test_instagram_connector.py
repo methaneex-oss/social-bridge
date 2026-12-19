@@ -73,6 +73,18 @@ class InstagramConnectorTests(unittest.TestCase):
         self.assertEqual(api.call_args.args[1], "comment-1/replies")
         self.assertEqual(api.call_args.kwargs["data"], {"message": "Thanks"})
 
+    def test_reply_requires_provider_confirmation_id(self):
+        instance = platform()
+        instance._api_request = lambda *args, **kwargs: {}
+        with self.assertRaisesRegex(InstagramError, "did not confirm comment reply"):
+            instance.reply_to_comment("comment-1", "Thanks")
+
+    def test_direct_message_requires_provider_confirmation_id(self):
+        instance = platform()
+        instance._api_request = lambda *args, **kwargs: {}
+        with self.assertRaisesRegex(InstagramError, "did not confirm direct-message"):
+            instance.send_dm("recipient-1", "Hello")
+
     def test_follow_status_is_explicitly_unsupported(self):
         with self.assertRaises(NotImplementedError):
             platform()._is_user_following_target("user-1", "target-1")
