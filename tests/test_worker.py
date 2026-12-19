@@ -22,6 +22,20 @@ class WorkerTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_worker_run_forever_honors_stop_event(self):
+        import threading
+        stop = threading.Event()
+        stop.set()
+        worker = Worker(self.queue, "worker-stop")
+        with patch.object(worker, "run_once") as run_once:
+            worker.run_forever(stop_event=stop)
+        run_once.assert_not_called()
+
+    def test_worker_rejects_non_finite_poll_intervals(self):
+        worker = Worker(self.queue, "worker-invalid")
+        with self.assertRaisesRegex(ValueError, "finite number"):
+            worker.run_forever(poll_interval=float("nan"))
+
     def test_worker_executes_and_persists_result(self):
         job = self.queue.enqueue("sample_tool", {"value": 4})
         with patch("social_bridge.jobs.worker.get_default_registry") as factory:
