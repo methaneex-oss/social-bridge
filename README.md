@@ -150,13 +150,13 @@ social-bridge security generate-key
 
 Store the output in a trusted secret manager or process environment as `SOCIAL_BRIDGE_MASTER_KEY`. Do not commit it, put it in a repository file, or expose it to an agent unnecessarily. Losing the key makes encrypted credentials unrecoverable.
 
-Connection metadata can be listed without exposing credential values. API-key credentials can be added through `social-bridge connections add-api-key` using `--credential-env` so the secret is not exposed in command arguments. Copy a connection ID and pass it as the optional `connection_id` argument to YouTube, TikTok, or X tools to select that account explicitly:
+Connection metadata can be listed without exposing credential values. API-key credentials can be added through `social-bridge connections add-api-key` using `--credential-env` so the secret is not exposed in command arguments. Copy a connection ID and pass it as the optional `connection_id` argument to YouTube, TikTok, X, or Instagram tools to select that account explicitly:
 
 ```bash
 social-bridge connections list
 ```
 
-The generic OAuth 2.0 Authorization Code + PKCE flow is available after configuring provider-specific environment variables. For a connector key such as `youtube`, set `SOCIAL_BRIDGE_YOUTUBE_OAUTH_CLIENT_ID`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_AUTHORIZATION_URL`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_TOKEN_URL`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_REDIRECT_URI`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_SCOPES`, and `SOCIAL_BRIDGE_YOUTUBE_OAUTH_CLIENT_SECRET` where required. For automatic account identity discovery, also configure `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_INFO_URL` and `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_ID_JSON_PATH` (plus optional `ACCOUNT_LABEL_JSON_PATH`). Otherwise, supply the stable account ID manually. See [the backend architecture](docs/architecture/BACKEND_ARCHITECTURE.md) for all configuration options. See [the backend architecture](docs/architecture/BACKEND_ARCHITECTURE.md) for all configuration options.
+The generic OAuth 2.0 Authorization Code + PKCE flow is available after configuring provider-specific environment variables. For a connector key such as `youtube`, set `SOCIAL_BRIDGE_YOUTUBE_OAUTH_CLIENT_ID`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_AUTHORIZATION_URL`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_TOKEN_URL`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_REDIRECT_URI`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_SCOPES`, and `SOCIAL_BRIDGE_YOUTUBE_OAUTH_CLIENT_SECRET` where required. For automatic account identity discovery, also configure `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_INFO_URL` and `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_ID_JSON_PATH` (plus optional `ACCOUNT_LABEL_JSON_PATH`). Otherwise, supply the stable account ID manually. See [the backend architecture](docs/architecture/BACKEND_ARCHITECTURE.md) for all configuration options.
 
 ```bash
 social-bridge auth begin youtube
@@ -164,7 +164,7 @@ social-bridge auth complete youtube --state STATE --code CODE --account-id PROVI
 social-bridge auth refresh youtube CONNECTION_ID
 ```
 
-YouTube, TikTok, and X adapters can read encrypted connection credentials. Legacy plaintext token-file fallback remains temporarily and emits a migration warning. Instagram still needs its Meta-specific Page/Instagram account discovery and Page Access Token flow before it can use the generic encrypted connection store. Provider-side token revocation is also not yet implemented generically.
+YouTube, TikTok, and X adapters read encrypted OAuth connection credentials. Instagram publishing also supports an encrypted manually supplied Meta Page Access Token and explicit `connection_id`; automated Meta OAuth consent, Page/Instagram account discovery, and token refresh remain incomplete. Legacy plaintext token-file fallback for YouTube, TikTok, and X remains temporarily available and emits a migration warning. Provider-side token revocation is not yet implemented generically.
 
 ## Python SDK
 
