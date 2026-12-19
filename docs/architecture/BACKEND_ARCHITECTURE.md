@@ -61,7 +61,7 @@ The connection store supports both generic encrypted API-key credentials and OAu
 
 The CLI exposes `connections add-api-key`, `auth begin`, `auth complete`, and `auth refresh`. If provider identity discovery is configured, the OAuth client fetches the authenticated profile and extracts the account ID/display label using configured JSON paths. Otherwise, the operator supplies the account ID during completion. The identity endpoint is connector-specific; generic OAuth does not define a provider-independent profile endpoint.
 
-YouTube, TikTok, X, and Instagram provider tools accept an explicit `connection_id` argument, allowing MCP, CLI, REST, SDK, and queued jobs to select one specific linked account. If omitted, a single active account is selected automatically; when multiple accounts exist, the operator can use `SOCIAL_BRIDGE_<CONNECTOR>_ACCOUNT_ID` as a process-level default. Explicit `connection_id` takes precedence. Legacy plaintext token-file fallback remains temporarily for migration compatibility and emits a warning. Instagram can now use an encrypted manually supplied Meta Page Access Token connection with an explicit Instagram professional account ID. Automated Meta OAuth, Page/Instagram account discovery, token exchange/refresh, and provider-side revocation remain provider-specific work. The generic OAuth client alone is not enough to complete that flow.
+YouTube, TikTok, X, and Instagram provider tools accept an explicit `connection_id` argument, allowing MCP, CLI, REST, SDK, and queued jobs to select one specific linked account. If omitted, a single active account is selected automatically; when multiple accounts exist, the operator can use `SOCIAL_BRIDGE_<CONNECTOR>_ACCOUNT_ID` as a process-level default. Explicit `connection_id` takes precedence. Legacy plaintext provider-token files are no longer read; existing users must reconnect through the encrypted connection lifecycle. Old files should be removed after reconnection is confirmed. Instagram can now use an encrypted manually supplied Meta Page Access Token connection with an explicit Instagram professional account ID. Automated Meta OAuth, Page/Instagram account discovery, token exchange/refresh, and provider-side revocation remain provider-specific work. The generic OAuth client alone is not enough to complete that flow.
 
 The TikTok adapter now uses the official Content Posting API v2 sequence: creator-info query, user-confirmed direct-post initialization, chunked file transfer, and publish-status polling. A pending or failed status is not reported as published. The X adapter uses API v2 media initialize/append/finalize/status and returns a real post ID without inventing a public URL. YouTube resumable uploads now use HTTP status codes and acknowledged byte ranges rather than a nonexistent response header. These source-level corrections still require provider-backed verification against approved developer apps and real accounts.
 
@@ -96,7 +96,7 @@ The MCP server is a stdio JSON-RPC adapter. It exposes:
 - OAuth begin/complete/refresh and connection list/local revoke;
 - provider-specific tools generated from the registry.
 
-It preserves request IDs, ignores notifications, negotiates supported protocol versions, paginates tool listing, and reports tool execution failures as tool errors.
+It preserves request IDs, suppresses valid notifications, rejects malformed notification/request shapes, performs required initialization validation and version negotiation, builds the tool catalog from the live registry (including installed plugins), paginates tool listing, and reports tool execution failures as redacted tool errors. It currently supports stdio only; MCP Streamable HTTP is not implemented.
 
 ## CLI
 
@@ -104,7 +104,7 @@ The CLI is a human-operated adapter over the same registry, OAuth client, connec
 
 ## REST API
 
-The REST API exposes connector/tool discovery, tool execution, operator approval creation, API-key connection creation, OAuth begin/complete/refresh, connection metadata/local revoke, redacted execution audit events, and job management. It is loopback-only by default and rejects non-loopback binding. Remote binding requires explicit opt-in, an operator-declared TLS-terminating reverse proxy, and at least one active scoped API key. API keys are stored as PBKDF2 hashes and are only displayed at creation. Remote requests are authorized by endpoint scope. Multi-tenant isolation, rate limiting, audit retention controls, configurable browser-origin policy, and a production deployment review remain required before exposure to untrusted networks.
+The REST API exposes connector/tool discovery, tool execution, operator approval creation, API-key connection creation, OAuth begin/complete/refresh, connection metadata/local revoke, redacted execution audit events, and job management. It is loopback-only by default. Remote access requires explicit opt-in, an operator-declared TLS-terminating reverse proxy, and at least one active scoped API key. The opt-in also forces bearer authentication when a reverse proxy forwards requests to a loopback listener; relying on the proxy's loopback source address alone would bypass remote authentication. API keys are stored as PBKDF2 hashes and are only displayed at creation. Remote requests are authorized by endpoint scope. This is currently a single-operator service: all keys share one local connection store and are not isolated tenants. Do not issue keys to mutually untrusted users. Multi-tenant isolation, rate limiting, audit retention controls, configurable browser-origin policy, and a production deployment review remain required before exposure to untrusted networks.
 
 ## Security boundaries
 
@@ -114,7 +114,7 @@ The REST API exposes connector/tool discovery, tool execution, operator approval
 - Never mark a provider action successful unless the provider response confirms it.
 - Do not automatically retry side-effecting jobs without a connector-specific idempotency/reconciliation contract.
 - Treat installed connector plugins as executable trusted code.
-- Treat legacy plaintext token files as migration-only and remove them after provider migration.
+- Never load legacy plaintext provider-token files. Reconnect accounts through the encrypted connection store and remove old token files after verifying the new connection.
 
 ## Current known gaps
 
@@ -125,7 +125,7 @@ The REST API exposes connector/tool discovery, tool execution, operator approval
 5. Remote REST supports hashed scoped API keys behind a declared TLS-terminating reverse proxy; multi-tenant isolation, rate limiting, and production deployment hardening remain incomplete.
 6. The Python SDK provides an in-process client and a dependency-light HTTP client. Both expose discovery, execution, jobs, connection lifecycle, and redacted audit listing over the shared backend contracts.
 7. Additional non-social connectors and an independently maintained plugin package are required to prove generality; GitHub is the first built-in non-social API-key connector.
-8. Worker shutdown, process supervision, metrics, dead-letter handling, and provider-specific idempotency remain to be completed.
-9. Backend CI passed 125 tests on Python 3.10–3.13 for source commit `9c6ffda4a266da11c4e4abf0cb25abebcbc270c5`; later documentation-only commits do not change the tested source.
+8. The CLI handles SIGINT/SIGTERM and the worker stops polling after its current execution; per-job cancellation, process supervision, metrics, a separate dead-letter policy, and provider-specific idempotency remain to be completed.
+9. Backend CI verification is being rerun after the latest MCP, transport, and credential-lifecycle changes; do not rely on earlier test counts until the latest matrix completes.
 10. No provider-backed end-to-end operation has been independently verified in this environment.
 11. User/tenant identity isolation and per-connection authorization are not yet implemented. Per-tool risk metadata and one-time operator approval enforcement are implemented for social write tools; automated policy-based approvals and richer destructive-action workflows remain future work. A local execution audit log records a running event before execution and a redacted success/failure outcome afterward; interrupted executions remain visibly running. Actor identity is currently `local`, and retention/remote audit administration are not yet implemented.
