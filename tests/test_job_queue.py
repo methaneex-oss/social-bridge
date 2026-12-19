@@ -126,6 +126,21 @@ class JobQueueTests(unittest.TestCase):
             self.queue.retry(job.id)
         self.assertEqual(self.queue.get(job.id).status, "failed")
 
+    def test_invalid_job_metadata_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "normalized string"):
+            self.queue.enqueue(" sample_tool", {})
+        with self.assertRaisesRegex(ValueError, "idempotency_key"):
+            self.queue.enqueue("sample_tool", {}, idempotency_key="x" * 256)
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            self.queue.enqueue(
+                "sample_tool", {},
+                run_at=datetime(2026, 12, 20, 10, 0, 0),
+            )
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            self.queue.enqueue("sample_tool", {}, run_at="tomorrow")
+        with self.assertRaisesRegex(ValueError, "status must be one"):
+            self.queue.list(status="unknown")
+
     def test_automatic_retries_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "Automatic retries are disabled"):
             self.queue.enqueue("sample_tool", {}, max_attempts=3)
