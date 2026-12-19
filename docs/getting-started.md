@@ -60,16 +60,16 @@ The account ID can be supplied manually, or discovered automatically when the co
 social-bridge auth refresh youtube CONNECTION_ID
 ```
 
-YouTube, TikTok, and X token lookup can read encrypted connection credentials. Instagram still requires Meta-specific Page and Instagram account discovery and Page Access Token handling; its adapter has not completed migration to the generic encrypted store or explicit account selection.
+YouTube, TikTok, and X token lookup reads encrypted OAuth connection credentials. Instagram publishing supports an encrypted manually supplied Meta Page Access Token and explicit `connection_id`; automated Meta OAuth consent, Page/Instagram account discovery, and token refresh remain incomplete.
 
 ## Add an API-key connection
 
 Put the provider key in an environment variable rather than a command-line argument:
 
 ```bash
-export NOTION_TOKEN="your-provider-key"
-social-bridge connections add-api-key notion --account-id workspace-1 --credential-env NOTION_TOKEN --scopes github:user:read,github:repo:read
-social-bridge connections list --connector notion
+export GITHUB_TOKEN="your-provider-key"
+social-bridge connections add-api-key github --account-id github-user --credential-env GITHUB_TOKEN --scopes github:user:read,github:repo:read
+social-bridge connections list --connector github
 ```
 
 The CLI reads the secret from the named environment variable, stores it encrypted, and prints only connection metadata. For remote setup, use `POST /api/v1/connections` over HTTPS with a scoped `connections` API key. Connector executors can retrieve the secret with `ConnectionStore.get_api_key(connection_id)`; never put credentials into tool schemas or agent-visible results.
