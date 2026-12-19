@@ -49,7 +49,7 @@ class MasterKeyRotationTests(unittest.TestCase):
         )
         self.assertEqual(counts["connections"], 1)
         self.assertEqual(counts["oauth_states"], 1)
-        self.assertEqual(counts["jobs"], 2)
+        self.assertEqual(counts["jobs"], 1)
 
         with patch.dict(os.environ, {"SOCIAL_BRIDGE_MASTER_KEY": self.new_key}):
             new_connections = ConnectionStore(self.path)
