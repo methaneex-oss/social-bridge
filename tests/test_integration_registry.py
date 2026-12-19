@@ -160,6 +160,62 @@ class ToolSchemaValidationTests(unittest.TestCase):
         self.assertEqual(result, {"connected": True})
         self.assertEqual(calls, [("init", "connection-1"), ("status",)])
 
+    def test_nested_json_schema_constraints_are_enforced(self):
+        registry = IntegrationRegistry()
+        registry.register(ConnectorManifest(
+            "advanced", "Advanced", "Nested JSON Schema example",
+            tools=(ToolDefinition(
+                "advanced_create", "Validate nested values",
+                {
+                    "type": "object",
+                    "properties": {
+                        "profile": {
+                            "type": "object",
+                            "properties": {
+                                "handle": {"type": "string", "minLength": 3, "pattern": "^[a-z0-9_]+$"},
+                            },
+                            "required": ["handle"],
+                            "additionalProperties": False,
+                        },
+                        "tags": {
+                            "type": "array",
+                            "items": {"type": "string", "minLength": 1},
+                            "minItems": 1,
+                        },
+                    },
+                    "required": ["profile", "tags"],
+                    "additionalProperties": False,
+                },
+                lambda args: {"ok": True},
+            ),),
+        ))
+        self.assertEqual(
+            registry.execute("advanced_create", {
+                "profile": {"handle": "creator_1"}, "tags": ["video"],
+            }),
+            {"ok": True},
+        )
+        with self.assertRaisesRegex(ValueError, "profile.handle"):
+            registry.execute("advanced_create", {
+                "profile": {"handle": "NO SPACE"}, "tags": ["video"],
+            })
+        with self.assertRaisesRegex(ValueError, "tags.0"):
+            registry.execute("advanced_create", {
+                "profile": {"handle": "creator_1"}, "tags": [""],
+            })
+
+    def test_invalid_plugin_json_schema_is_rejected_at_registration(self):
+        registry = IntegrationRegistry()
+        with self.assertRaisesRegex(ValueError, "Invalid JSON Schema"):
+            registry.register(ConnectorManifest(
+                "bad_schema", "Bad Schema", "Invalid schema",
+                tools=(ToolDefinition(
+                    "bad_schema_tool", "Bad schema",
+                    {"type": "object", "properties": {"x": {"type": "not-a-json-type"}}},
+                    lambda args: None,
+                ),),
+            ))
+
     def test_types_and_enum_are_enforced(self):
         with self.assertRaisesRegex(ValueError, "must be an integer"):
             self.registry.execute("sample_create", {"name": "ok", "count": True})
