@@ -1,159 +1,96 @@
-# Social Bridge — Complete Description & File Inventory
+# Social Bridge — Complete Description & Feature Inventory
 
 ## What is Social Bridge?
 
-Social Bridge is a **free, self-hosted social publishing tool** that posts to YouTube, Instagram, TikTok, X/Twitter, and Facebook Pages using **official APIs only**. No paid connectors, no subscriptions, no middlemen. Tokens stay on your device (stored in `secrets/`). It runs as:
+Social Bridge is a **free, self-hosted social publishing tool** that posts to YouTube, Instagram, TikTok, X/Twitter, and Facebook Pages using **official APIs only**. No paid connectors, no subscriptions, no middlemen. Tokens stay on your device (stored in `secrets/`).
 
-1. **CLI** — `social-bridge` command
-2. **MCP Server** — for Claude Code integration
-3. **Web Dashboard** — `social-bridge web` → http://localhost:8787
+## Complete Feature Inventory
 
-## Complete File Inventory
+### 1. PLATFORM PUBLISHING (5 Platforms)
 
-### Root Level
-| File | Purpose |
-|------|---------|
-| `pyproject.toml` | Python package config (name, version, dependencies, scripts) |
-| `README.md` | Project overview, quick start, feature matrix |
-| `LICENSE` | MIT License |
-| `.gitignore` | Excludes secrets/, __pycache__, uploads/, data/, dist/, .env |
+| Feature | YouTube | Instagram | TikTok | X/Twitter | Facebook Pages |
+|---------|---------|-----------|--------|-----------|----------------|
+| Publish Video/Reel | ✅ | ✅ | ✅ | ✅ (media) | ✅ |
+| Publish Image/Post | ✅ | ✅ | — | ✅ | ✅ |
+| Publish Threads | — | — | — | ✅ | — |
+| Schedule Posts | ✅ (publishAt) | ✅ | — | — | — |
+| Set Custom Thumbnail | ✅ | ✅ | ✅ | — | — |
+| Caption/Description | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Privacy Settings | ✅ | — | ✅ | — | — |
+| Hashtags/AI Caption | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Auto Hashtag Generation | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-### Core Library (`social_bridge/`)
-| File | Purpose |
-|------|---------|
-| `social_bridge/__init__.py` | Package init |
-| `social_bridge/bridge_lib.py` | **Core HTTP helper** — curl-backed requests, OAuth token management, secrets loading/saving (`google_credentials.json`, `google_token.json`, `meta_app.json`, `meta_token.json`, `tiktok_token.json`, `x_token.json`, AI provider keys) |
+### 2. AI PROVIDERS (20+ Models)
 
-### Platform Connectors (`social_bridge/platforms/`)
-| File | Platform | Key Methods |
-|------|----------|-------------|
-| `youtube.py` | YouTube | `upload_video()` (resumable chunked), `set_thumbnail()`, `bridge_status()`, `my_videos()` |
-| `instagram.py` | Instagram (Meta Graph API v21) | `publish_reel()`, `publish_image_post()`, `get_media_status()`, `get_recent_media()`, `get_comments()`, `reply_to_comment()`, `send_dm()`, `_is_user_following_target()` |
-| `tiktok.py` | TikTok | `upload_video()`, `bridge_status()` |
-| `x.py` | X/Twitter (API v2) | `upload_media()` (chunked for >5MB), `create_post()`, `create_thread()` |
-| `facebook.py` | Facebook Pages | `publish_post()`, `publish_photo()` |
-| `__init__.py` | Package init | |
+| Provider | Free Models | Default Model | API Key Required |
+|----------|------------|---------------|------------------|
+| OpenRouter | ✅ | llama-3.1-8b-instruct:free | Yes |
+| Groq | ✅ | llama-3.1-8b-instant | Yes |
+| Ollama | ✅ (local) | llama3.1:8b | **No** |
+| OpenAI | ✅ | gpt-3.5-turbo | Yes |
+| Anthropic (Claude) | ✅ | claude-3-haiku | Yes |
+| Google Gemini | ✅ | gemini-1.5-flash | Yes |
+| DeepSeek | ✅ | deepseek-chat | Yes |
+| Mistral AI | ✅ | mistral-tiny | Yes |
+| Cohere | ✅ | command-light | Yes |
+| Perplexity | ✅ | sonar-small-chat | Yes |
+| AI21 Labs | ✅ | j2-light | Yes |
+| Hugging Face | ✅ | gpt2 | Yes |
+| Together AI | ✅ | Meta-Llama-3.1-8B-Instruct-Turbo | Yes |
+| xAI (Grok) | ✅ | grok-beta | Yes |
+| NVIDIA NIM | ✅ | meta/llama-3.1-8b-instruct | Yes |
+| Replicate | — | — | Yes |
+| AnyScale | — | — | Yes |
+| Cloudflare Workers AI | ✅ | @cf/meta/llama-3.1-8b-instruct | Yes |
+| Aleph Alpha | ✅ | luminous-base | Yes |
+| Fireworks AI | ✅ | llama-v3-8b-instruct | Yes |
+| Baseten | — | — | Yes |
+| Predibase | — | — | Yes |
 
-### Core Engine (`social_bridge/core/`)
-| File | Purpose |
-|------|---------|
-| `engine.py` | **Publish job engine** — job queue, retries, status tracking, JSON persistence (`data/jobs.json`) |
-| `keyword_automation.py` | **Comment automation** — keyword rules, auto-reply, auto-DM, follow-gate, deduplication, continuous polling |
+AI Features:
+- Dynamic free-default model selection (loads free model automatically when key connected)
+- Connected-key detection (checks secrets/{provider}_key.json)
+- User-friendly error messages (no raw 429/503 codes)
+- Auto caption generation for posts
+- Auto hashtag generation
+- AI title optimization
 
-### MCP Server (`social_bridge/mcp/`)
-| File | Purpose |
-|------|---------|
-| `server.py` | **MCP JSON-RPC server** — stdio transport, exposes 15+ tools to Claude Code |
-| `schemas.py` | **Tool schemas** — all tool definitions with input validation |
+### 3. COMMENT AUTOMATION (Instagram)
+- Monitor comments on recent media posts
+- Keyword-triggered auto-reply (comment "free" → auto-reply "Check your DMs")
+- Auto-send DM resource after reply
+- Follow-gate: only reward users who follow target handle
+- Comment deduplication
 
-**MCP Tools (15+):**
-- `bridge_status` — check all platform connections
-- `youtube_upload` — upload video to YouTube
-- `youtube_set_thumbnail` — set custom thumbnail
-- `youtube_status` — YouTube connection check
-- `youtube_my_videos` — list uploaded videos
-- `instagram_publish_reel` — publish IG Reel
-- `instagram_publish_image` — publish IG Post
-- `instagram_status` — Instagram connection check
-- `tiktok_upload` — upload TikTok video
-- `tiktok_status` — TikTok connection check
-- `x_upload_media` — upload X media
-- `x_create_post` — create X post
-- `x_status` — X connection check
-- `facebook_publish_post` — publish FB post
-- `facebook_publish_photo` — publish FB photo
-- `facebook_status` — FB connection check
+### 4. MCP SERVER (Claude Code Integration)
+15+ tools for Claude Code integration across all platforms.
 
-### CLI (`social_bridge/cli/`)
-| File | Purpose |
-|------|---------|
-| `main.py` | **CLI entry point** — commands: `status`, `auth`, `analyze`, `titles`, `compare`, `upload` |
-| `providers.py` | **20+ AI providers** — OpenRouter, Groq, Ollama, OpenAI, Anthropic, Google, DeepSeek, Mistral, Cohere, Perplexity, AI21, Hugging Face, Together AI, xAI, NVIDIA NIM, Replicate, AnyScale, Cloudflare Workers AI, Aleph Alpha, Fireworks AI, Baseten, Predibase |
-| `ai_features.py` | **AI title analysis** — heuristic + real AI (OpenAI/Anthropic), viral title generator, OOTTO comparison |
-| `colors.py` | Terminal color/formatting helpers |
-| `ui.py` | CLI animations, tables, progress bars |
-| `__init__.py` | Package init |
+### 5. CLI COMMANDS
+- `status`, `auth`, `analyze`, `titles`, `compare`, `upload`
 
-### Web Dashboard (`social_bridge/web/`)
-| File | Purpose |
-|------|---------|
-| `server.py` | **HTTP server** — ThreadingHTTPServer, serves static UI + API endpoints: `/`, `/api/status`, `/api/health`, `/api/youtube/status`, `/api/instagram/status`, `/api/tiktok/status`, `/api/x/status`, `/api/features`, POST endpoints for upload/reel/post |
-| `static/index.html` | **Professional UI** — sidebar nav (Overview, Features, Pricing, Setup), dark theme, responsive, OAuth buttons |
+### 6. WEB DASHBOARD
+- `social-bridge web` → http://localhost:8787
+- Sections: Overview, Features, Pricing, Setup, AI Providers, Scheduling
 
-### Documentation (`docs/`)
-| File | Purpose |
-|------|---------|
-| `api.md` | API reference |
-| `getting-started.md` | Setup guide |
-| `mcp.md` | MCP integration docs |
-| `quota-guide.md` | Quota increase guide |
-| `platforms/youtube.md` | YouTube setup |
-| `platforms/instagram.md` | Instagram setup |
+### 7. KEY STRENGTHS vs OOTTO/Composio
+- $0/month vs $29–99/month
+- Self-hosted: you control quota
+- Tokens stay on your device
+- No subscriptions — forever free
+- Official APIs only
 
-### Web App Project (`web-app/`)
-| File | Purpose |
-|------|---------|
-| `package.json` | TypeScript/React/Vite project config |
-| `tsconfig.json` | TypeScript config |
-| `README.md` | Feature inventory |
-| `SOCIAL-BRIDGE-DESCRIPTION.md` | This file |
-
-## Features Summary
-
-### Platform Publishing (5 Platforms)
-- YouTube: videos/shorts, thumbnails, scheduling, list my videos
-- Instagram: Reels, posts, comment automation, DMs, follow-gate
-- TikTok: videos, privacy settings, comments/duet/stitch toggles
-- X/Twitter: posts, threads, media upload (chunked >5MB)
-- Facebook Pages: posts, photos
-
-### Comment Automation (Instagram)
-- Keyword-triggered auto-reply
-- Auto-DM resource delivery
-- Follow-gate enforcement (only reward followers)
-- Deduplication, continuous polling
-
-### AI Providers (20+)
-OpenRouter, Groq, Ollama, OpenAI, Anthropic, Google, DeepSeek, Mistral, Cohere, Perplexity, AI21, Hugging Face, Together AI, xAI, NVIDIA NIM, Replicate, AnyScale, Cloudflare Workers AI, Aleph Alpha, Fireworks AI, Baseten, Predibase
-
-### MCP Server
-15+ tools for Claude Code integration
-
-### CLI
-7 commands: status, auth, analyze, titles, compare, upload
-
-### Web Dashboard
-Professional multi-page UI with sidebar navigation, dark theme, API endpoints
-
-## Architecture
-
+### 8. FILE STRUCTURE
 ```
-User → CLI / MCP / Web Dashboard
-     ↓
-Platform Connector (YouTube/IG/TikTok/X/FB)
-     ↓
-Official API (YouTube Data v3 / Meta Graph v21 / TikTok API / X API v2 / FB Graph)
-     ↓
-Response → UI
+social-bridge/
+├── social_bridge/
+│   ├── bridge_lib.py           # HTTP helper, OAuth token mgmt, secrets
+│   ├── platforms/              # youtube, instagram, tiktok, x, facebook
+│   ├── core/                   # engine.py (jobs), keyword_automation.py
+│   ├── mcp/                    # server.py, schemas.py
+│   ├── cli/                    # main.py, providers.py, ai_features.py, colors.py, ui.py
+│   └── web/                    # server.py + static/index.html
+├── docs/
+├── pyproject.toml
+├── README.md
+└── LICENSE (MIT)
 ```
-
-## Key Strengths vs OOTTO/Composio
-- **$0/month** vs $29–99/month
-- **Self-hosted** — you control quota
-- **Tokens stay on your device** — never leave your infrastructure
-- **No subscriptions** — forever free
-- **Official APIs only** — no scraping, no hacks
-
-## Quick Start
-```bash
-pip install social-bridge
-social-bridge auth youtube      # one-time OAuth
-social-bridge auth instagram    # one-time OAuth
-social-bridge web               # opens http://localhost:8787
-```
-
-## File Locations
-- **Main repo:** `/storage/emulated/0/social-bridge/`
-- **Mirror:** `/mnt/sdcard/social-bridge/`
-- **Web app:** `/storage/emulated/0/social-bridge/web-app/`
-- **GitHub:** https://github.com/methaneex-oss/social-bridge

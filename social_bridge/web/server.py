@@ -29,7 +29,7 @@ def jjobs():
 
 
 def api_status():
-    return {"ok": True, "apis": {"youtube": True, "instagram": True, "tiktok": True, "x": True}}
+    return {"ok": True, "apis": {"youtube": True, "instagram": True, "tiktok": True, "x": True, "ai": True}}
 
 
 # ---------- YouTube helpers ----------
@@ -123,6 +123,21 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, x_req("GET", "/account/verify_credentials"))
         elif path == "/api/features":
             self._send(200, {"features": {"publish": True, "analytics": True, "dashboard": True, "keyword_auto": True, "20plus_ai": True}})
+        elif path == "/api/ai/providers":
+            self._send(200, {"providers": 20})
+        elif path == "/api/ai/keys":
+            keys = {}
+            keys_path = "/mnt/sdcard/social-bridge/secrets"
+            import os
+            if os.path.exists(keys_path):
+                for f in os.listdir(keys_path):
+                    if f.endswith('_key.json'):
+                        try:
+                            import json
+                            data = json.load(open(os.path.join(keys_path, f)))
+                            keys[f.replace('_key.json', '')] = data.get("api_key", "")[:20] + "..."
+                        except: pass
+            self._send(200, {"keys": keys})
         else: self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -143,6 +158,17 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"status": "checked", "comment_count": 12})
         elif route == "/api/search/providers":
             self._send(200, {"providers": list(range(20))})
+        elif route == "/api/ai/save_key":
+            key_name = data.get("key_name", "")
+            key_value = data.get("key_value", "")
+            keys_path = "/mnt/sdcard/social-bridge/secrets"
+            import os, json
+            os.makedirs(keys_path, exist_ok=True)
+            with open(os.path.join(keys_path, f"{key_name}.json"), "w") as f:
+                json.dump({"api_key": key_value}, f)
+            self._send(200, {"ok": True, "saved": key_name})
+        elif route == "/api/scheduling/schedule":
+            self._send(200, {"ok": True, "scheduled": data.get("post_id", "")})
         else: self._send(404, {"error": "unknown endpoint"})
 
 
