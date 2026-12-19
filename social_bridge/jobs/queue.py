@@ -160,16 +160,21 @@ class JobQueue:
         run_at: datetime | None = None, idempotency_key: str | None = None,
         max_attempts: int = 1,
     ) -> Job:
-        if not tool_name.strip():
-            raise ValueError("tool_name is required")
+        if not isinstance(tool_name, str) or not tool_name or tool_name.strip() != tool_name:
+            raise ValueError("tool_name must be a non-empty normalized string")
         if not isinstance(arguments, dict):
             raise TypeError("arguments must be an object")
-        if max_attempts != 1:
+        if idempotency_key is not None and (
+            not isinstance(idempotency_key, str) or not idempotency_key
+            or len(idempotency_key) > 255
+        ):
+            raise ValueError("idempotency_key must be a non-empty string of at most 255 characters")
+        if isinstance(max_attempts, bool) or max_attempts != 1:
             raise ValueError("Automatic retries are disabled for side-effecting tools; use explicit retry after inspection.")
         now = _now()
         due = run_at or now
-        if due.tzinfo is None:
-            raise ValueError("run_at must be timezone-aware")
+        if not isinstance(due, datetime) or due.tzinfo is None or due.utcoffset() is None:
+            raise ValueError("run_at must be a timezone-aware datetime")
         job_id = str(uuid.uuid4())
         with self._connect() as db:
             if idempotency_key:
@@ -205,6 +210,9 @@ class JobQueue:
         query = "SELECT * FROM jobs"
         params: list[Any] = []
         if status:
+            allowed = {"queued", "running", "succeeded", "failed", "interrupted"}
+            if status not in allowed:
+                raise ValueError("status must be one of: " + ", ".join(sorted(allowed)))
             query += " WHERE status=?"
             params.append(status)
         query += " ORDER BY created_at DESC LIMIT ?"
@@ -213,9 +221,9 @@ class JobQueue:
             return [self._job(row, include_payload=False) for row in db.execute(query, params).fetchall()]
 
     def claim_next(self, worker_id: str, lease_seconds: int = 300) -> Job | None:
-        if not worker_id:
+        if not isinstance(worker_id, str) or not worker_id:
             raise ValueError("worker_id is required")
-        if lease_seconds < 10:
+        if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or lease_seconds < 10:
             raise ValueError("lease_seconds must be at least 10")
         now = _now()
         lease_until = now + timedelta(seconds=lease_seconds)
@@ -241,7 +249,7 @@ class JobQueue:
         return self.get(row["id"])
 
     def renew_lease(self, job_id: str, worker_id: str, lease_seconds: int = 600) -> bool:
-        if lease_seconds < 10:
+        if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or lease_seconds < 10:
             raise ValueError("lease_seconds must be at least 10")
         now = _now()
         until = _iso(now + timedelta(seconds=lease_seconds))
