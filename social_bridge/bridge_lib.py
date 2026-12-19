@@ -43,19 +43,36 @@ def save_json(name, data):
         pass
 
 
-def http(method, url, data=None, headers=None, form=False, params=None):
-    """curl-backed HTTP (stdlib urllib hangs on some devices).
+def _write_curl_headers(path, headers):
+    """Write request headers to a private curl config file, not process arguments."""
+    lines = []
+    for key, value in headers.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise TypeError("HTTP header names and values must be strings")
+        if any(char in key or char in value for char in ("\\r", "\\n")):
+            raise ValueError("HTTP header names and values must not contain newlines")
+        lines.append("header = " + json.dumps(f"{key}: {value}"))
+    Path(path).write_text("\\n".join(lines), encoding="utf-8")
 
-    Returns (status, headers, body). Raises RuntimeError on HTTP >= 400 except 308.
-    """
-    import subprocess, tempfile
+
+def _safe_http_error(status, method, url):
+    from urllib.parse import urlsplit
+    parsed = urlsplit(url)
+    host = parsed.hostname or "unknown-host"
+    return RuntimeError(f"HTTP {status} {method.upper()} request to {host}; response body suppressed")
+
+
+def http(method, url, data=None, headers=None, form=False, params=None):
+    """curl-backed HTTP transport with private header files and redacted errors."""
+    import subprocess
+    import tempfile
 
     h = dict(headers or {})
     body = None
-
     if params:
-        url = f"{url}?{urllib.parse.urlencode(params)}"
-
+        parsed = urllib.parse.urlsplit(url)
+        separator = "&" if parsed.query else "?"
+        url = f"{url}{separator}{urllib.parse.urlencode(params)}"
     if data is not None:
         if form:
             body = urllib.parse.urlencode(data).encode()
@@ -67,30 +84,99 @@ def http(method, url, data=None, headers=None, form=False, params=None):
             h.setdefault("Content-Type", "application/json")
 
     with tempfile.TemporaryDirectory() as td:
-        bf = os.path.join(td, "body")
-        hf = os.path.join(td, "hdrs")
-        cmd = ["curl", "-s", "--max-time", "180", "-X", method, "-D", hf, "-o", bf, "-w", "%{http_code}"]
-        for k, v in h.items():
-            cmd += ["-H", f"{k}: {v}"]
+        header_config = os.path.join(td, "curl-headers.conf")
+        body_path = os.path.join(td, "body")
+        response_headers_path = os.path.join(td, "response-headers")
+        _write_curl_headers(header_config, h)
+        try:
+            os.chmod(header_config, 0o600)
+        except OSError:
+            pass
+        cmd = [
+            "curl", "-s", "--max-time", "180", "--config", header_config,
+            "-X", method.upper(), "-D", response_headers_path,
+            "-o", body_path, "-w", "%{http_code}",
+        ]
         if body is not None:
-            df = os.path.join(td, "data")
-            open(df, "wb").write(body)
-            cmd += ["--data-binary", f"@{df}"]
+            data_path = os.path.join(td, "request-body")
+            Path(data_path).write_bytes(body)
+            try:
+                os.chmod(data_path, 0o600)
+            except OSError:
+                pass
+            cmd += ["--data-binary", f"@{data_path}"]
         cmd.append(url)
         out = subprocess.run(cmd, capture_output=True, text=True)
         if out.returncode != 0:
-            raise RuntimeError(f"curl failed {out.returncode}: {out.stderr[:400]}")
-        status = int(out.stdout.strip()[-3:])
-        hdrs = {}
-        if os.path.exists(hf):
-            for line in open(hf, errors="ignore").read().splitlines():
+            raise RuntimeError(f"HTTP transport failed (curl exit {out.returncode})")
+        status_text = out.stdout.strip()
+        if not status_text.isdigit():
+            raise RuntimeError("HTTP transport returned an invalid status code")
+        status = int(status_text)
+        response_headers = {}
+        if os.path.exists(response_headers_path):
+            for line in Path(response_headers_path).read_text(errors="ignore").splitlines():
                 if ": " in line:
-                    k, v = line.split(": ", 1)
-                    hdrs[k] = v.strip()
-        raw = open(bf, "rb").read() if os.path.exists(bf) else b""
+                    key, value = line.split(": ", 1)
+                    response_headers[key] = value.strip()
+        raw = Path(body_path).read_bytes() if os.path.exists(body_path) else b""
         if status >= 400 and status != 308:
-            raise RuntimeError(f"HTTP {status} {method} {url.split('?')[0]}: {raw.decode('utf-8', 'replace')[:800]}")
-        return status, hdrs, raw
+            raise _safe_http_error(status, method, url)
+        return status, response_headers, raw
+
+
+def http_multipart(method, url, fields=None, files=None, headers=None):
+    """curl-backed multipart transport; authentication headers stay out of argv."""
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        header_config = os.path.join(td, "curl-headers.conf")
+        response_headers_path = os.path.join(td, "response-headers")
+        body_path = os.path.join(td, "body")
+        safe_headers = {
+            key: value for key, value in (headers or {}).items()
+            if key.lower() != "content-type"
+        }
+        _write_curl_headers(header_config, safe_headers)
+        try:
+            os.chmod(header_config, 0o600)
+        except OSError:
+            pass
+        cmd = [
+            "curl", "-s", "--max-time", "180", "--config", header_config,
+            "-X", method.upper(), "-D", response_headers_path,
+            "-o", body_path, "-w", "%{http_code}",
+        ]
+        for key, value in (fields or {}).items():
+            cmd += ["-F", f"{key}={value}"]
+        for field, file_info in (files or {}).items():
+            filename, content, content_type = file_info
+            file_path = os.path.join(td, f"upload-{len(os.listdir(td))}")
+            Path(file_path).write_bytes(content)
+            try:
+                os.chmod(file_path, 0o600)
+            except OSError:
+                pass
+            cmd += ["-F", f"{field}=@{file_path};filename={filename};type={content_type}"]
+        cmd.append(url)
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"HTTP multipart transport failed (curl exit {result.returncode})")
+        status_text = result.stdout.strip()
+        if not status_text.isdigit():
+            raise RuntimeError("HTTP multipart transport returned an invalid status code")
+        status = int(status_text)
+        response_headers = {}
+        if os.path.exists(response_headers_path):
+            for line in Path(response_headers_path).read_text(errors="ignore").splitlines():
+                if ": " in line:
+                    key, value = line.split(": ", 1)
+                    response_headers[key] = value.strip()
+        response_body = Path(body_path).read_bytes() if os.path.exists(body_path) else b""
+        if status >= 400:
+            raise _safe_http_error(status, method, url)
+        return status, response_headers, response_body
 
 
 def http_multipart(method, url, fields=None, files=None, headers=None):
