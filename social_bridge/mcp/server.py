@@ -46,6 +46,14 @@ def handle_ping(params: dict | None = None, msg_id: Any = None) -> dict:
     return make_result(msg_id, {})
 
 
+def _schema_catalog() -> dict[str, dict]:
+    """Build the MCP catalog from the live registry, including installed plugins."""
+    catalog = dict(META_SCHEMAS)
+    for _manifest, tool in get_default_registry().tools():
+        catalog[tool.name] = tool.public_schema()
+    return dict(sorted(catalog.items()))
+
+
 def handle_tools_list(params: dict | None = None, msg_id: Any = None) -> dict:
     if params is None:
         params = {}
@@ -58,7 +66,7 @@ def handle_tools_list(params: dict | None = None, msg_id: Any = None) -> dict:
         offset = int(base64.urlsafe_b64decode(cursor.encode("ascii")).decode("ascii")) if cursor else 0
     except (ValueError, UnicodeError, AttributeError, TypeError):
         return make_error(msg_id, -32602, "Invalid tools/list cursor")
-    tools = list(SCHEMAS.values())
+    tools = list(_schema_catalog().values())
     if offset < 0 or offset > len(tools):
         return make_error(msg_id, -32602, "Invalid tools/list cursor")
     page = tools[offset:offset + TOOLS_PAGE_SIZE]
@@ -174,8 +182,6 @@ def _meta_tool(name: str, arguments: dict) -> dict:
 
 
 def dispatch_tool(name: str, arguments: dict | None = None) -> dict:
-    if name not in SCHEMAS:
-        raise ValueError(f"Unknown tool: {name}")
     args = arguments or {}
     if not isinstance(args, dict):
         raise TypeError("Tool arguments must be an object")
@@ -183,7 +189,10 @@ def dispatch_tool(name: str, arguments: dict | None = None) -> dict:
         validate_arguments(META_SCHEMAS[name]["inputSchema"], args)
         return _meta_tool(name, args)
     registry = get_default_registry()
-    return registry.execute(name, args)
+    try:
+        return registry.execute(name, args)
+    except KeyError as exc:
+        raise ValueError(f"Unknown tool: {name}") from exc
 
 
 def handle_tools_call(msg: dict) -> dict:
