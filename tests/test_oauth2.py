@@ -122,6 +122,20 @@ class OAuth2Tests(unittest.TestCase):
         self.assertEqual(token_data["access_token"], "access-two")
         self.assertEqual(token_data["refresh_token"], "refresh-one")
 
+    def test_account_info_http_client_does_not_follow_redirects(self):
+        import urllib.error
+        from unittest.mock import patch
+        error = urllib.error.HTTPError(
+            "https://provider.example/me", 302, "Found", {}, None,
+        )
+        with patch("social_bridge.auth.oauth2._NO_REDIRECT_OPENER.open", side_effect=error) as opener:
+            with self.assertRaisesRegex(RuntimeError, "HTTP 302"):
+                OAuth2Client._http_get_json(
+                    "https://provider.example/me",
+                    {"Authorization": "Bearer secret"},
+                )
+        opener.assert_called_once()
+
     def test_oauth_endpoints_reject_userinfo_and_fragments(self):
         with self.assertRaisesRegex(ValueError, "authorization_url"):
             OAuth2Config(
