@@ -109,6 +109,10 @@ class MCPDispatchTests(unittest.TestCase):
         self.assertEqual(result["name"], "youtube_upload")
         self.assertIn("inputSchema", result)
 
+    def test_get_tool_schema_returns_meta_tool_contracts(self):
+        result = server.dispatch_tool("get_tool_schema", {"name": "revoke_connection"})
+        self.assertIn("approval_id", result["inputSchema"]["required"])
+
     def test_execute_tool_meta_tool_routes_to_registry(self):
         with patch("social_bridge.integrations.registry.IntegrationRegistry.execute",
                    return_value={"ok": True}) as execute:
