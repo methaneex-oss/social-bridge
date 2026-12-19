@@ -30,6 +30,7 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 _NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler)
+MAX_OAUTH_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
 @dataclass(frozen=True)
