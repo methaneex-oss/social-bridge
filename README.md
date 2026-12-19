@@ -130,7 +130,7 @@ Available endpoints:
 - `POST /api/v1/auth/begin`
 - `POST /api/v1/auth/complete`
 - `POST /api/v1/auth/refresh`
-- `POST /api/v1/connections/{connection_id}/revoke` (local revocation only)
+- `POST /api/v1/connections/{connection_id}/revoke` (local revocation; requires an operator approval token)
 - `POST /api/v1/approvals` (operator confirmation; remote requires admin scope)
 - `GET /api/v1/audit` (redacted execution history)
 - `GET /api/v1/jobs`
@@ -213,7 +213,7 @@ Run a persistent worker:
 social-bridge worker run
 ```
 
-For write tools, first create an approval token with `social-bridge approvals create TOOL_NAME --arguments-json '{...}' --confirm`; include the returned `approval_id` in the exact tool arguments. Tokens are single-use and bound to the exact operation.
+For write tools, first create an approval token with `social-bridge approvals create TOOL_NAME --arguments-json '{...}' --confirm`; include the returned `approval_id` in the exact tool arguments. Connection revocation through MCP or REST also requires an operator-issued approval: `social-bridge approvals create revoke_connection --arguments-json '{"connection_id":"..."}' --confirm`. Tokens are single-use and bound to the exact operation. Direct `social-bridge connections revoke` remains an explicit operator CLI action.
 
 Inspect execution history with `social-bridge audit list` or MCP `list_execution_events`.
 
