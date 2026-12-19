@@ -147,6 +147,18 @@ class ToolSchemaValidationTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 registry.execute("sample_scoped", {"connection_id": connection.id})
 
+    def test_status_adapter_calls_provider_method_without_assumed_arguments(self):
+        calls = []
+        class Provider:
+            def __init__(self, connection_id=None):
+                calls.append(("init", connection_id))
+            def bridge_status(self):
+                calls.append(("status",))
+                return {"connected": True}
+        result = _status(Provider)({"connection_id": "connection-1"})
+        self.assertEqual(result, {"connected": True})
+        self.assertEqual(calls, [("init", "connection-1"), ("status",)])
+
     def test_types_and_enum_are_enforced(self):
         with self.assertRaisesRegex(ValueError, "must be an integer"):
             self.registry.execute("sample_create", {"name": "ok", "count": True})
