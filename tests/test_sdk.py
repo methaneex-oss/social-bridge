@@ -1,5 +1,7 @@
 """Public Python SDK contract tests."""
 import tempfile
+import os
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
@@ -64,6 +66,29 @@ class SDKTests(unittest.TestCase):
             "sample", "api-workspace", "sdk-api-secret", scopes=("read",),
         )
         self.assertEqual(self.client.connections.get_api_key(connection.id), "sdk-api-secret")
+
+    def test_sdk_connection_revocation_requires_operator_approval(self):
+        connection = self.client.connections.save(
+            "sample", "revocable-account", "private-credential",
+        )
+        approval_id = self.client.create_approval(
+            "revoke_connection", {"connection_id": connection.id}, confirm=True,
+        )
+        self.client.revoke_connection(connection.id, approval_id=approval_id)
+        with self.assertRaises(PermissionError):
+            self.client.connections.get_credential(connection.id)
+
+    def test_remote_sdk_sends_approval_id_when_revoking_connection(self):
+        client = RemoteSocialBridgeClient("http://127.0.0.1:8787")
+        with patch.object(client, "_request", return_value={"status": "locally_revoked"}) as request:
+            result = client.revoke_connection("connection-1", approval_id="one-time-token")
+        self.assertEqual(result["status"], "locally_revoked")
+        self.assertEqual(
+            request.call_args.args,
+            ("POST", "/api/v1/connections/connection-1/revoke", {"approval_id": "one-time-token"}),
+        )
+        with self.assertRaisesRegex(ValueError, "approval_id is required"):
+            client.revoke_connection("connection-1", approval_id="")
 
     def test_retry_requires_external_state_confirmation(self):
         job = self.client.enqueue("sample_echo", {"text": "retry"})
