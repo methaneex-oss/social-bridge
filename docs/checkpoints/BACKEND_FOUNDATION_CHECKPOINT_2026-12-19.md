@@ -30,7 +30,7 @@ Social Bridge is being rebuilt as a free, open-source, provider-neutral integrat
 
 ## Verification evidence
 
-GitHub Actions workflow: **Backend CI**, run 822, commit `986602831a58ad3636c3d12bbdc565f94beda1dd` ([run details](https://github.com/methaneex-oss/social-bridge/actions/runs/50540398645)).
+GitHub Actions workflow: **Backend CI**, run 849, commit `9301a1c1e6c929e02d52de64f493268404b903ed` ([run details](https://github.com/methaneex-oss/social-bridge/actions/runs/50540794485)).
 
 - Python 3.10: 193 tests passed.
 - Python 3.11: 193 tests passed.
