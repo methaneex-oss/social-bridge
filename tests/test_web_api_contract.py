@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 from unittest.mock import patch
+from types import SimpleNamespace
 
 from social_bridge.web.server import route_request
 from social_bridge.security.secrets import SecretCipher
