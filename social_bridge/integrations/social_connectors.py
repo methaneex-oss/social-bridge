@@ -103,10 +103,10 @@ def _tool(
     required_scopes=(),
 ):
     if required_scopes:
-        required = [*required, "connection_id"]
+        required = list(dict.fromkeys([*required, "connection_id"]))
     if requires_approval:
         properties = {**properties, "approval_id": {"type": "string"}}
-        required = [*required, "approval_id"]
+        required = list(dict.fromkeys([*required, "approval_id"]))
     return ToolDefinition(
         name=name,
         description=description,
