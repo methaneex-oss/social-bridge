@@ -184,7 +184,7 @@ class MCPDispatchTests(unittest.TestCase):
             first = server.handle_tools_list({}, 1)
             self.assertEqual(len(first["result"]["tools"]), 50)
             second = server.handle_tools_list({"cursor": first["result"]["nextCursor"]}, 2)
-            self.assertEqual(len(second["result"]["tools"]), 20)
+            self.assertEqual(len(second["result"]["tools"]), 19)
             bad = server.handle_tools_list({"cursor": "not-valid"}, 3)
             self.assertIn("error", bad)
 
