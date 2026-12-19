@@ -175,40 +175,4 @@ SCHEMAS = {
             "required": [],
         },
     },
-    "facebook_publish_post": {
-        "name": "facebook_publish_post",
-        "description": "Publish a post to Facebook Page",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "message": {"type": "string"},
-                "link": {"type": "string"},
-                "picture": {"type": "string"},
-            },
-            "required": ["message"],
-        },
-    },
-    "facebook_publish_photo": {
-        "name": "facebook_publish_photo",
-        "description": "Publish a photo to Facebook Page",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "image_url": {"type": "string"},
-                "caption": {"type": "string"},
-            },
-            "required": ["image_url"],
-        },
-    },
-    "facebook_status": {
-        "name": "facebook_status",
-        "description": "Check Facebook/Page connection status",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {"type": "string", "enum": ["status"]},
-            },
-            "required": [],
-        },
-    },
 }

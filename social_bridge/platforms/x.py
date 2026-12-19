@@ -9,7 +9,7 @@ import mimetypes
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 
-from bridge_lib import http
+from social_bridge.bridge_lib import http
 
 log = logging.getLogger(__name__)
 

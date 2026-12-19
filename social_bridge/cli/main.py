@@ -27,7 +27,9 @@ def cmd_status(args):
     try:
         from social_bridge.bridge_lib import meta_info
         m = meta_info()
-        print(f"  {success('Connected')} — @{m.get('ig_username', 'unknown')} via '{m.get('page_name', 'unknown')}'")
+        ig_user = m.get("ig_username", "unknown")
+        page_name = m.get("page_name", "unknown")
+        print(f"  {success('Connected')} — @{ig_user} via '{page_name}'")
     except Exception as e:
         print(f"  {error('Not connected')} — run: social-bridge auth instagram")
 
@@ -67,20 +69,30 @@ def cmd_analyze(args):
         print(f"\n{subheader('🎯 Title Analysis (Heuristic — Free, Offline)')}")
         result = AISocialAnalyzer.analyze_title(args.title, args.platform)
 
-    print(f"\n{bullet(f'Title: {result[\"title\"]}')}")
-    print(f"  {bullet(f'Length: {result[\"length\"]} chars | Words: {result[\"word_count\"]}')}")
+    title = result.get("title", "")
+    print(f"\n{bullet(f'Title: {title}')}")
+    length = result.get("length", 0)
+    wc = result.get("word_count", 0)
+    print(f"  {bullet(f'Length: {length} chars | Words: {wc}')}")
 
-    ai_indicator = f"{info('🤖 REAL AI')}" if result.get("ai_used") else f"{info('🧠 Heuristic')}"
-    print(f"  {bullet(f'Score: {result[\"score\"]}/100')} {ai_indicator}")
+    ai_used = result.get("ai_used", False)
+    if ai_used:
+        ai_indicator = f"{info('🤖 REAL AI')}"
+    else:
+        ai_indicator = f"{info('🧠 Heuristic')}"
+    score = result.get("score", 0)
+    print(f"  {bullet(f'Score: {score}/100')} {ai_indicator}")
 
-    if result['issues']:
+    issues = result.get("issues", [])
+    if issues:
         print(f"\n  {subheader('Issues:')}")
-        for issue in result['issues']:
+        for issue in issues:
             print(f"    {error(issue)}")
 
-    if result['suggestions']:
+    suggestions = result.get("suggestions", [])
+    if suggestions:
         print(f"\n  {subheader('Suggestions:')}")
-        for sug in result['suggestions']:
+        for sug in suggestions:
             print(f"    {info(sug)}")
 
 
@@ -93,14 +105,14 @@ def cmd_titles(args):
         titles = ai_provider.suggest_title_ai(args.topic, args.platform)
         print(f"\n{CLITABLE(['#', 'AI-Generated Title'])}")
         for i, title in enumerate(titles, 1):
-            print(f"  {bullet(f'{i}. \"{title}\"', marker='→')}")
+            print(f"  {bullet(f'{i}. \"{title}\"', m='→')}")
     else:
         print(f"\n{subheader(f'💡 Title Generator (Heuristic Formulas) — Topic: {args.topic}')}")
         titles = AITitleGenerator.generate_batch(args.topic)
 
         print(f"\n{CLITABLE(['Formula', 'Title'])}")
         for formula, title in titles.items():
-            print(f"  {bullet(f'{formula:15} → \"{title}\"', marker='→')}")
+            print(f"  {bullet(f'{formula:15} → \"{title}\"', m='→')}")
 
     if not ai_provider.client:
         print(f"\n  {warning('💡 To use real AI, create secrets/ai_provider.json:')}")
@@ -121,8 +133,9 @@ def cmd_upload(args):
     
     # Analyze title first
     analysis = AISocialAnalyzer.analyze_title(args.title, "youtube")
-    print(f"\n  {info(f'Title score: {analysis[\"score\"]}/100')}")
-    if analysis["score"] < 50:
+    score = analysis.get("score", 0)
+    print(f"\n  {info(f'Title score: {score}/100')}")
+    if analysis.get("score", 0) < 50:
         print(f"  {warning('Consider improving your title before uploading')}")
     
     try:
@@ -130,15 +143,18 @@ def cmd_upload(args):
             file_path=args.file_path,
             title=args.title,
             description=args.description,
-            tags=args.tags,
+            tags=args.tags or [],
             privacy_status=args.privacy_status,
             category_id=args.category_id,
             made_for_kids=args.made_for_kids,
         )
+        video_id = result.get("videoId", "")
+        watch_url = result.get("watchUrl", "")
+        privacy = result.get("privacy", "")
         print(f"\n  {success('Upload complete!')}")
-        print(f"  {bullet(f'Video ID: {result.get(\"videoId\")}')}")
-        print(f"  {bullet(f'Watch URL: {result.get(\"watchUrl\")}')}")
-        print(f"  {bullet(f'Privacy: {result.get(\"privacy\")}')}")
+        print(f"  {bullet(f'Video ID: {video_id}')}")
+        print(f"  {bullet(f'Watch URL: {watch_url}')}")
+        print(f"  {bullet(f'Privacy: {privacy}')}")
     except Exception as e:
         print(f"\n  {error(f'Upload failed: {e}')}")
 

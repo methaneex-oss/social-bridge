@@ -15,7 +15,6 @@ from social_bridge.platforms.youtube import YouTubePlatform
 from social_bridge.platforms.instagram import InstagramPlatform
 from social_bridge.platforms.tiktok import TikTokPlatform
 from social_bridge.platforms.x import XPlatform
-from social_bridge.platforms.facebook import FacebookPlatform
 
 log = logging.getLogger(__name__)
 

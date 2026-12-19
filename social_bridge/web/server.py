@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 UI_HTML = (HERE.parent / "static" / "index.html").read_text(encoding="utf-8")
 
 # Ensure project root is in Python path for imports
-PROJECT_ROOT = HERE.parent
+PROJECT_ROOT = HERE.parent.parent
 import sys
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -29,11 +29,11 @@ def jjobs():
 
 
 def api_status():
-    return {"ok": True, "apis": {"youtube": True, "instagram": True, "tiktok": True, "x": True, "facebook": True}}
+    return {"ok": True, "apis": {"youtube": True, "instagram": True, "tiktok": True, "x": True}}
 
 
 # ---------- YouTube helpers ----------
-from bridge_lib import http, google_access_token
+from social_bridge.bridge_lib import http, google_access_token
 
 YT_API = "https://www.googleapis.com/youtube/v3"
 
@@ -48,7 +48,7 @@ def yt_req(method, endpoint, data=None, headers=None):
 
 
 # ---------- Instagram helpers ----------
-from bridge_lib import meta_info, META_GRAPH
+from social_bridge.bridge_lib import meta_info, META_GRAPH
 
 def ig_req(method, endpoint, data=None, headers=None):
     if headers is None: headers = {}
@@ -62,7 +62,7 @@ def ig_req(method, endpoint, data=None, headers=None):
 
 
 # ---------- TikTok helpers ----------
-from bridge_lib import http
+from social_bridge.bridge_lib import http
 
 def tiktok_req(method, endpoint, data=None):
     """Simple TikTok API request."""
@@ -73,7 +73,7 @@ def tiktok_req(method, endpoint, data=None):
 
 
 # ---------- X (Twitter) helpers ----------
-from bridge_lib import http
+from social_bridge.bridge_lib import http
 
 def x_req(method, endpoint, data=None, headers=None):
     if headers is None: headers = {}
