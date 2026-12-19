@@ -6,7 +6,7 @@ Social Bridge is intended to provide a self-hosted alternative to integration pl
 
 The project is being restructured around one provider-neutral integration registry and execution layer. The interfaces must be adapters over that shared backend—not separate implementations.
 
-> **Development status:** backend foundation in active development. The current connector catalog contains experimental YouTube, Instagram, TikTok, and X adapters plus a read-only GitHub connector using encrypted API-key connections. Generic OAuth, encrypted OAuth/API-key account storage, explicit account selection for YouTube, TikTok, X, and Instagram publishing, and per-tool provider-scope enforcement are implemented. Instagram's Meta OAuth/Page-discovery flow, provider-side revocation, live provider verification, user/tenant isolation, automated approval policies, key rotation, and the web application remain incomplete. Manual encrypted Page Access Token setup is supported. Do not interpret a listed connector or tool as proof that a provider account is connected or that a live operation has been verified.
+> **Development status:** backend foundation in active development. The current connector catalog contains experimental YouTube, Instagram, TikTok, and X adapters plus a read-only GitHub connector using encrypted API-key connections. Generic OAuth, encrypted OAuth/API-key account storage, explicit account selection for YouTube, TikTok, X, and Instagram publishing, and per-tool provider-scope enforcement are implemented. Instagram's Meta OAuth/Page-discovery flow, provider-side revocation, live provider verification, user/tenant isolation, automated approval policies and the web application remain incomplete. Manual encrypted Page Access Token setup is supported. Do not interpret a listed connector or tool as proof that a provider account is connected or that a live operation has been verified.
 
 ## Product principles
 
@@ -32,7 +32,7 @@ The project is being restructured around one provider-neutral integration regist
 | Connection storage | SQLite metadata, Fernet OAuth/API-key credentials, generic OAuth PKCE, explicit account selection for YouTube/TikTok/X/Instagram publishing | Simulated OAuth/token tests pass; real provider OAuth and Meta OAuth/Page discovery pending |
 | Background jobs | Encrypted SQLite queue, leases, worker, interrupted state, explicit retry confirmation | CI queue/worker/recovery tests pass; production supervision/idempotency pending |
 | Scope authorization | Per-tool granted-scope checks and connector ownership validation | CI contract tests pass; real provider grants and tenant isolation pending |
-| Security | Encrypted credentials/jobs, hashed scoped API keys, per-tool scope checks, one-time write approvals, redacted execution audit, HTTPS remote SDK, loopback-default REST | CI security tests pass; independent security review and key rotation pending |
+| Security | Encrypted credentials/jobs, hashed scoped API keys, per-tool scope checks, one-time write approvals, redacted execution audit, HTTPS remote SDK, loopback-default REST | CI security tests pass; independent security review pending; atomic master-key rotation is available |
 | Web application | Not in this backend milestone | Intentionally deferred |
 
 ## Installation
@@ -149,6 +149,17 @@ social-bridge security generate-key
 ```
 
 Store the output in a trusted secret manager or process environment as `SOCIAL_BRIDGE_MASTER_KEY`. Do not commit it, put it in a repository file, or expose it to an agent unnecessarily. Losing the key makes encrypted credentials unrecoverable.
+
+Rotate stored credentials, OAuth state, and queued job payloads without passing key material on the command line:
+
+```bash
+export SOCIAL_BRIDGE_NEW_MASTER_KEY="$(social-bridge security generate-key)"
+social-bridge security rotate-master-key
+export SOCIAL_BRIDGE_MASTER_KEY="$SOCIAL_BRIDGE_NEW_MASTER_KEY"
+unset SOCIAL_BRIDGE_NEW_MASTER_KEY
+```
+
+Restart every Social Bridge process after rotation. Keep the old key only as long as required to decrypt pre-rotation backups; database rotation does not rewrite external backups or erase old encrypted pages from historical snapshots.
 
 Connection metadata can be listed without exposing credential values. API-key credentials can be added through `social-bridge connections add-api-key` using `--credential-env` so the secret is not exposed in command arguments. Copy a connection ID and pass it as the optional `connection_id` argument to YouTube, TikTok, X, or Instagram tools to select that account explicitly:
 
