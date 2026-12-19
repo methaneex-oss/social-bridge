@@ -82,6 +82,12 @@ class CLIContractTests(unittest.TestCase):
             self.assertEqual(cli._jobs_enqueue(args), 0)
         self.assertIn('"status": "queued"', output.getvalue())
 
+    def test_master_key_rotation_command_uses_environment_variable(self):
+        args = build_parser().parse_args([
+            "security", "rotate-master-key", "--new-key-env", "NEXT_KEY",
+        ])
+        self.assertEqual(args.new_key_env, "NEXT_KEY")
+
     def test_api_key_security_commands_parse(self):
         parser = build_parser()
         create = parser.parse_args([
