@@ -162,63 +162,42 @@ class KeywordAutomation:
 
                     # Match found - take action
                     if dry_run:
-                        log.info(f"[DRY RUN] Would handle comment from @{username}: '{text[:50]}...'")
+                        if rule.require_follow:
+                            log.info(
+                                "[DRY RUN] Would skip comment %s: follow verification is unsupported.",
+                                comment_id,
+                            )
+                        else:
+                            log.info(f"[DRY RUN] Would handle comment from @{username}: '{text[:50]}...'")
                         continue
 
-                    # ---- Follow-gate check (optional) ----
-                    should_reward = True
+                    # The current Instagram Graph API does not provide the
+                    # follower-list lookup required to enforce this rule. Fail
+                    # closed rather than sending an unverified follow-gate reply.
+                    if rule.require_follow:
+                        log.warning(
+                            "Skipping rule %s for comment %s: Instagram follow verification is unsupported.",
+                            rule_key, comment_id,
+                        )
+                        self._mark_processed(
+                            comment_id, media_id, rule_key,
+                            "skipped_unsupported_follow_gate",
+                        )
+                        stats["errors"] += 1
+                        continue
+
                     follow_blocked = False
-
-                    if rule.require_follow and rule.target_handle:
-                        # Resolve target user ID from handle if not cached
-                        target_id = rule.target_user_id
-                        if not target_id:
-                            try:
-                                # Try to resolve handle → user ID via Graph API
-                                resp = self.platform._api_request(
-                                    "GET",
-                                    f"{self.platform.ig_user_id}",
-                                    params={
-                                        "fields": "id,username",
-                                    },
-                                )
-                                # Search through followers or use username match
-                                # For simplicity, check if target_handle matches a known follower
-                                # or use the platform's existing token context
-                                target_id = ""  # will be left empty → best-effort only
-                            except Exception:
-                                target_id = ""
-
-                        # Attempt best-effort follow check
-                        if target_id:
-                            follows = self.platform._is_user_following_target(
-                                user_id, target_id,
-                            )
-                            should_reward = follows
-                            follow_blocked = not follows
-                        else:
-                            # Can't resolve handle → treat as "check manually" / ask to follow
-                            should_reward = False
-                            follow_blocked = True
-
-                    # Reply to comment (respect follow gate)
                     try:
-                        if follow_blocked:
-                            # User doesn't follow → show follow message
-                            follow_msg = rule.follow_message.replace("{handle}", rule.target_handle)
-                            self.platform.reply_to_comment(comment_id, follow_msg)
-                            stats["replied"] += 1
-                            log.info(
-                                f"Replied to @{username} (follow-gate): {follow_msg[:60]}..."
-                            )
-                        elif rule.reply_message:
-                            # They follow → normal reward
+                        if rule.reply_message:
                             self.platform.reply_to_comment(comment_id, rule.reply_message)
                             self._mark_processed(comment_id, media_id, rule_key, "replied")
                             stats["replied"] += 1
-                            log.info(f"Replied to comment from @{username} on media {media_id}")
+                            log.info(
+                                "Replied to comment from @%s on media %s",
+                                username, media_id,
+                            )
                     except Exception as e:
-                        log.error(f"Failed to reply to comment {comment_id}: {e}")
+                        log.error("Failed to reply to comment %s: %s", comment_id, e)
                         stats["errors"] += 1
                         continue
 

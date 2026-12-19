@@ -23,7 +23,7 @@ class CLIUI:
         import threading
         import sys
         
-        frames = list(CLIUI.spinner())
+        frames = CLIUI.spinner()
         end_time = time.time() + duration
         
         def animate():
@@ -42,6 +42,12 @@ class CLIUI:
     def progress_bar(current: int, total: int, prefix: str = "", 
                      suffix: str = "", length: int = 40, fill: str = "█") -> str:
         """Create a progress bar string."""
+        if total <= 0:
+            raise ValueError("total must be greater than zero")
+        if current < 0 or current > total:
+            raise ValueError("current must be between zero and total")
+        if length <= 0:
+            raise ValueError("length must be greater than zero")
         percent = 100 * (current / float(total))
         filled_length = int(length * current // total)
         bar = fill * filled_length + "-" * (length - filled_length)
@@ -60,7 +66,7 @@ class CLIUI:
         import shutil
         try:
             return shutil.get_terminal_size((80, 20)).columns
-        except:
+        except OSError:
             return 80
 
     @staticmethod
@@ -106,7 +112,7 @@ class CLIUI:
     def step_progress(current: int, total: int, step_name: str = "Processing") -> None:
         """Show step progress."""
         bar = CLIUI.progress_bar(current, total, length=30)
-        print(f"\r{info(f'{step_progress}: {bar}'})")
+        print(f"\r{info(f'{step_name}: {bar}')}")
 
     @staticmethod
     def section_access(title: str) -> None:

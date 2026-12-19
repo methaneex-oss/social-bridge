@@ -1,225 +1,293 @@
-"""MCP JSON-RPC server for Social Bridge.
-
-Exposes Social Bridge platform tools via the MCP JSON-RPC protocol.
-Compatible with Claude Code's `claude mcp add` command.
-"""
-
+"""MCP stdio adapter over the shared integration registry."""
+import base64
 import json
 import logging
 import sys
-from pathlib import Path
+from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from social_bridge.platforms.youtube import YouTubePlatform
-from social_bridge.platforms.instagram import InstagramPlatform
-from social_bridge.platforms.tiktok import TikTokPlatform
-from social_bridge.platforms.x import XPlatform
+from social_bridge.integrations import get_default_registry
+from social_bridge.mcp.schemas import META_SCHEMAS, SCHEMAS
+from social_bridge.integrations.registry import validate_arguments
+from social_bridge.jobs import JobQueue
+from social_bridge.auth import OAuth2Client, OAuth2Config
+from social_bridge.connections import ConnectionStore
+from social_bridge.audit import ExecutionAuditStore
+from social_bridge.approvals import ApprovalStore
 
 log = logging.getLogger(__name__)
+SUPPORTED_PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+TOOLS_PAGE_SIZE = 50
 
 
-def make_result(msg_id, result):
-    """Create a standard MCP result response."""
-    return {
-        "jsonrpc": "2.0",
-        "id": msg_id,
-        "result": result,
-    }
+def make_result(msg_id: Any, result: dict) -> dict:
+    return {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
 
-def make_error(msg_id, code, message):
-    """Create a standard MCP error response."""
-    return {
-        "jsonrpc": "2.0",
-        "id": msg_id,
-        "error": {"code": code, "message": message},
-    }
+def make_error(msg_id: Any, code: int, message: str) -> dict:
+    return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
 
 
-def handle_initialize(params):
-    protocol_version = (params or {}).get("protocolVersion", "2024-11-05")
-    return make_result(
-        msg_id=None,
-        result={
-            "protocolVersion": protocol_version,
-            "capabilities": {"tools": {}},
-            "serverInfo": {"name": "social-bridge", "version": "2.0.0"},
-        },
-    )
+def handle_initialize(params: dict | None, msg_id: Any = None) -> dict:
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return make_error(msg_id, -32602, "initialize params must be an object")
+    requested = params.get("protocolVersion")
+    capabilities = params.get("capabilities")
+    client_info = params.get("clientInfo")
+    if (
+        not isinstance(requested, str) or not requested
+        or not isinstance(capabilities, dict)
+        or not isinstance(client_info, dict)
+        or not isinstance(client_info.get("name"), str) or not client_info["name"].strip()
+        or not isinstance(client_info.get("version"), str) or not client_info["version"].strip()
+    ):
+        return make_error(
+            msg_id, -32602,
+            "initialize requires protocolVersion, capabilities object, and clientInfo name/version.",
+        )
+    negotiated = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[0]
+    return make_result(msg_id, {
+        "protocolVersion": negotiated,
+        "capabilities": {"tools": {"listChanged": False}},
+        "serverInfo": {"name": "social-bridge", "version": "2.0.0"},
+    })
 
 
-def handle_ping(params):
-    return make_result(msg_id=None, result={})
+def handle_ping(params: dict | None = None, msg_id: Any = None) -> dict:
+    if params is not None and not isinstance(params, dict):
+        return make_error(msg_id, -32602, "ping params must be an object")
+    return make_result(msg_id, {})
 
 
-def handle_tools_list(params):
-    from social_bridge.mcp.schemas import SCHEMAS
-    return make_result(msg_id=None, result={"tools": list(SCHEMAS.values())})
+def _schema_catalog() -> dict[str, dict]:
+    """Build the MCP catalog from the live registry, including installed plugins."""
+    catalog = dict(META_SCHEMAS)
+    for _manifest, tool in get_default_registry().tools():
+        catalog[tool.name] = tool.public_schema()
+    return dict(sorted(catalog.items()))
 
 
-def handle_tools_call(msg):
-    p = msg.get("params", {})
-    name = p.get("name")
-    args = p.get("arguments", {})
+def handle_tools_list(params: dict | None = None, msg_id: Any = None) -> dict:
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return make_error(msg_id, -32602, "tools/list params must be an object")
+    cursor = params.get("cursor")
+    if cursor is not None and not isinstance(cursor, str):
+        return make_error(msg_id, -32602, "Invalid tools/list cursor")
     try:
-        result = TOOL_EXECUTORS[name](args)
-        return make_result(
-            msg.get("id"),
-            {"content": [{"type": "text", "text": json.dumps(result, indent=2)}]},
-        )
-    except Exception as e:
-        return make_result(
-            msg.get("id"),
-            {"isError": True, "content": [{"type": "text", "text": f"{type(e).__name__}: {e}"}]},
-        )
+        offset = int(base64.urlsafe_b64decode(cursor.encode("ascii")).decode("ascii")) if cursor else 0
+    except (ValueError, UnicodeError, AttributeError, TypeError):
+        return make_error(msg_id, -32602, "Invalid tools/list cursor")
+    tools = list(_schema_catalog().values())
+    if offset < 0 or offset > len(tools):
+        return make_error(msg_id, -32602, "Invalid tools/list cursor")
+    page = tools[offset:offset + TOOLS_PAGE_SIZE]
+    result = {"tools": page}
+    next_offset = offset + len(page)
+    if next_offset < len(tools):
+        result["nextCursor"] = base64.urlsafe_b64encode(str(next_offset).encode("ascii")).decode("ascii")
+    return make_result(msg_id, result)
 
 
-def _youtube_executor(args):
-    platform = YouTubePlatform()
-    action = args.get("action", "status")
-    if action == "upload":
-        return platform.upload_video(
-            file_path=args["file_path"],
-            title=args["title"],
-            description=args.get("description", ""),
-            tags=args.get("tags"),
-            privacy_status=args.get("privacyStatus", "private"),
-            published_at=args.get("published_at"),
-            category_id=args.get("category_id", "22"),
-            made_for_kids=args.get("made_for_kids", False),
-            thumbnail_path=args.get("thumbnail_path"),
+def _meta_tool(name: str, arguments: dict) -> dict:
+    registry = get_default_registry()
+    if name == "list_connectors":
+        return {
+            "connectors": [{
+                "key": item.key,
+                "display_name": item.display_name,
+                "description": item.description,
+                "categories": list(item.categories),
+                "auth_methods": list(item.auth_methods),
+                "tool_count": len(item.tools),
+            } for item in registry.connectors()]
+        }
+    if name == "search_tools":
+        matches = registry.tools(
+            query=arguments.get("query"),
+            connector=arguments.get("connector"),
         )
-    elif action == "set_thumbnail":
-        return platform.set_thumbnail(
-            video_id=args["video_id"],
-            thumbnail_path=args["thumbnail_path"],
+        return {"tools": [{
+            "name": tool.name,
+            "connector": manifest.key,
+            "description": tool.description,
+        } for manifest, tool in matches]}
+    if name == "get_tool_schema":
+        requested_name = arguments["name"]
+        if requested_name in META_SCHEMAS:
+            return META_SCHEMAS[requested_name]
+        _, tool = registry.tool(requested_name)
+        return tool.public_schema()
+    if name == "execute_tool":
+        return registry.execute(arguments["name"], arguments["arguments"], actor_id="mcp")
+    if name == "enqueue_tool":
+        registry.authorize(arguments["name"], arguments["arguments"])
+        job = JobQueue().enqueue(
+            arguments["name"], arguments["arguments"],
+            idempotency_key=arguments.get("idempotency_key"),
         )
-    elif action == "status":
-        return platform.bridge_status({})
-    elif action == "my_videos":
-        return platform.my_videos()
+        return {"id": job.id, "tool_name": job.tool_name, "status": job.status, "run_at": job.run_at}
+    if name == "list_jobs":
+        jobs = JobQueue().list(
+            status=arguments.get("status"), limit=arguments.get("limit", 100),
+        )
+        return {"jobs": [{
+            "id": job.id, "tool_name": job.tool_name, "status": job.status,
+            "run_at": job.run_at, "attempts": job.attempts, "has_error": bool(job.error),
+        } for job in jobs]}
+    if name == "get_job":
+        job = JobQueue().get(arguments["job_id"], include_payload=False)
+        return {
+            "id": job.id, "tool_name": job.tool_name,
+            "status": job.status, "run_at": job.run_at, "attempts": job.attempts,
+            "has_error": bool(job.error),
+        }
+    if name == "retry_job":
+        job = JobQueue().retry(
+            arguments["job_id"],
+            confirm_external_state_checked=arguments["confirm_external_state_checked"],
+            approval_id=arguments.get("approval_id"),
+        )
+        return {"id": job.id, "status": job.status}
+    if name == "begin_auth":
+        client = OAuth2Client(OAuth2Config.from_environment(arguments["connector"]))
+        return client.begin()
+    if name == "complete_auth":
+        client = OAuth2Client(OAuth2Config.from_environment(arguments["connector"]))
+        connection = client.complete(
+            arguments["state"], arguments["code"], arguments.get("account_id"),
+            account_label=arguments.get("account_label"),
+        )
+        return {
+            "id": connection.id, "connector": connection.connector,
+            "account_id": connection.account_id, "status": connection.status,
+            "scopes": list(connection.scopes), "expires_at": connection.expires_at,
+        }
+    if name == "refresh_connection":
+        client = OAuth2Client(OAuth2Config.from_environment(arguments["connector"]))
+        connection = client.refresh(arguments["connection_id"])
+        return {
+            "id": connection.id, "connector": connection.connector,
+            "account_id": connection.account_id, "status": connection.status,
+            "expires_at": connection.expires_at,
+        }
+    if name == "list_execution_events":
+        events = ExecutionAuditStore().list(
+            connector=arguments.get("connector"),
+            tool_name=arguments.get("tool_name"),
+            status=arguments.get("status"),
+            limit=arguments.get("limit", 100),
+        )
+        return {"events": events}
+    if name == "list_connections":
+        connections = ConnectionStore().list(
+            connector=arguments.get("connector"),
+            include_revoked=arguments.get("include_revoked", False),
+        )
+        return {"connections": [{
+            "id": item.id, "connector": item.connector,
+            "account_id": item.account_id, "account_label": item.account_label,
+            "status": item.status, "scopes": list(item.scopes),
+            "expires_at": item.expires_at,
+        } for item in connections]}
+    if name == "revoke_connection":
+        connection_id = arguments["connection_id"]
+        ApprovalStore().consume(
+            arguments["approval_id"], "social_bridge", "revoke_connection",
+            {"connection_id": connection_id},
+        )
+        ConnectionStore().revoke(connection_id)
+        return {"id": connection_id, "status": "locally_revoked"}
+    raise ValueError(f"Unknown meta tool: {name}")
+
+
+def dispatch_tool(name: str, arguments: dict | None = None) -> dict:
+    args = arguments or {}
+    if not isinstance(args, dict):
+        raise TypeError("Tool arguments must be an object")
+    if name in META_SCHEMAS:
+        validate_arguments(META_SCHEMAS[name]["inputSchema"], args)
+        return _meta_tool(name, args)
+    registry = get_default_registry()
+    try:
+        return registry.execute(name, args, actor_id="mcp")
+    except KeyError as exc:
+        raise ValueError(f"Unknown tool: {name}") from exc
+
+
+def handle_tools_call(msg: dict) -> dict:
+    msg_id = msg.get("id")
+    params = msg.get("params")
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return make_error(msg_id, -32602, "tools/call params must be an object")
+    name = params.get("name")
+    arguments = params.get("arguments", {})
+    if not isinstance(name, str) or not name or not isinstance(arguments, dict):
+        return make_error(msg_id, -32602, "tools/call requires a tool name and an arguments object")
+    try:
+        result = dispatch_tool(name, arguments)
+        return make_result(msg_id, {
+            "content": [{"type": "text", "text": json.dumps(result, default=str)}],
+        })
+    except Exception as exc:
+        log.error("MCP tool execution failed: %s (%s)", name, type(exc).__name__)
+        if isinstance(exc, (KeyError, ValueError, TypeError, PermissionError)):
+            message = f"{type(exc).__name__}: {exc}"
+        else:
+            message = f"{type(exc).__name__}: provider execution failed; inspect local Social Bridge logs."
+        return make_result(msg_id, {
+            "isError": True,
+            "content": [{"type": "text", "text": message}],
+        })
+
+
+def process_message(msg: dict) -> dict | None:
+    if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0":
+        return make_error(msg.get("id") if isinstance(msg, dict) else None, -32600, "Invalid Request")
+    method = msg.get("method")
+    msg_id = msg.get("id")
+    is_notification = "id" not in msg
+    if not isinstance(method, str) or not method:
+        return None if is_notification else make_error(msg_id, -32600, "Invalid Request: method must be a non-empty string")
+    if method and method.startswith("notifications/"):
+        if not is_notification:
+            return make_error(msg_id, -32600, "Notifications must not include an id")
+        return None
+    if method == "initialize":
+        response = handle_initialize(msg.get("params"), msg_id)
+    elif method == "ping":
+        response = handle_ping(msg.get("params"), msg_id)
+    elif method == "tools/list":
+        response = handle_tools_list(msg.get("params"), msg_id)
+    elif method == "tools/call":
+        response = handle_tools_call(msg)
+    elif method:
+        response = make_error(msg_id, -32601, f"Method not found: {method}")
     else:
-        raise ValueError(f"Unknown YouTube action: {action}")
+        response = make_error(msg_id, -32600, "Invalid Request")
+    return None if is_notification else response
 
 
-def _instagram_executor(args):
-    platform = InstagramPlatform()
-    action = args.get("action", "status")
-    if action == "publish_reel":
-        return platform.publish_reel(
-            video_url=args["video_url"],
-            caption=args.get("caption", ""),
-            share_to_feed=args.get("share_to_feed", True),
-            thumb_offset_ms=args.get("thumb_offset_ms"),
-        )
-    elif action == "publish_image":
-        return platform.publish_image_post(
-            image_url=args["image_url"],
-            caption=args.get("caption", ""),
-            share_to_feed=args.get("share_to_feed", True),
-        )
-    elif action == "status":
-        return platform.bridge_status({})
-    else:
-        raise ValueError(f"Unknown Instagram action: {action}")
-
-
-def _tiktok_executor(args):
-    platform = TikTokPlatform()
-    action = args.get("action", "status")
-    if action == "upload":
-        return platform.upload_video(
-            file_path=args["file_path"],
-            caption=args.get("caption", ""),
-            privacy_level=args.get("privacy_level", "PUBLIC"),
-            cover_timestamp=args.get("cover_timestamp"),
-            allow_comments=args.get("allow_comments", True),
-            allow_duet=args.get("allow_duet", True),
-            allow_stitch=args.get("allow_stitch", True),
-        )
-    elif action == "status":
-        return platform.bridge_status({})
-    else:
-        raise ValueError(f"Unknown TikTok action: {action}")
-
-
-def _x_executor(args):
-    platform = XPlatform()
-    action = args.get("action", "status")
-    if action == "upload_media":
-        media_id = platform.upload_media(args["file_path"])
-        return {"media_id": media_id}
-    elif action == "create_post":
-        return platform.create_post(
-            text=args["text"],
-            media_ids=args.get("media_ids"),
-            reply_to=args.get("reply_to"),
-        )
-    elif action == "status":
-        return platform.bridge_status({})
-    else:
-        raise ValueError(f"Unknown X action: {action}")
-
-
-def _facebook_executor(args):
-    platform = FacebookPlatform()
-    action = args.get("action", "status")
-    if action == "publish_post":
-        return platform.publish_post(
-            message=args["message"],
-            link=args.get("link"),
-            picture=args.get("picture"),
-        )
-    elif action == "publish_photo":
-        return platform.publish_photo(
-            image_url=args["image_url"],
-            caption=args.get("caption", ""),
-        )
-    elif action == "status":
-        return platform.bridge_status({})
-    else:
-        raise ValueError(f"Unknown Facebook action: {action}")
-
-
-TOOL_EXECUTORS = {
-    "youtube": _youtube_executor,
-    "instagram": _instagram_executor,
-    "tiktok": _tiktok_executor,
-    "x": _x_executor,
-    "facebook": _facebook_executor,
-    "bridge_status": lambda args: {"status": "ok", "message": "Social Bridge MCP server running"},
-}
-
-
-def main():
-    """Main entry point for the MCP server."""
+def main() -> None:
+    logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
     for line in sys.stdin:
         line = line.strip()
         if not line:
             continue
         try:
-            msg = json.loads(line)
-        except json.JSONDecodeError as e:
-            sys.stderr.write(f"Invalid JSON: {e}\n")
+            message = json.loads(line)
+        except json.JSONDecodeError as exc:
+            log.warning("Invalid JSON input: %s", exc)
+            sys.stdout.write(json.dumps(make_error(None, -32700, "Parse error")) + "\n")
+            sys.stdout.flush()
             continue
-
-        method = msg.get("method")
-        msg_id = msg.get("id")
-
-        if method == "initialize":
-            result = handle_initialize(msg.get("params", {}))
-        elif method == "ping":
-            result = handle_ping(msg.get("params", {}))
-        elif method == "tools/list":
-            result = handle_tools_list(msg.get("params", {}))
-        elif method == "tools/call":
-            result = handle_tools_call(msg)
-        else:
-            result = make_error(msg_id, -32601, f"Method not found: {method}")
-
-        if result is not None:
-            sys.stdout.write(json.dumps(result) + "\n")
+        response = process_message(message)
+        if response is not None:
+            sys.stdout.write(json.dumps(response, default=str) + "\n")
             sys.stdout.flush()
 
 
