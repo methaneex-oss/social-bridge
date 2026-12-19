@@ -139,17 +139,42 @@ class MCPDispatchTests(unittest.TestCase):
         self.assertEqual(response["result"]["protocolVersion"], "2024-11-05")
 
     def test_tools_list_paginates_and_rejects_bad_cursor(self):
-        fake = {
-            f"tool_{index}": {"name": f"tool_{index}", "inputSchema": {"type": "object"}}
+        registry = IntegrationRegistry()
+        tools = tuple(
+            ToolDefinition(
+                f"plugin_tool_{index}", f"Plugin tool {index}",
+                {"type": "object", "properties": {}, "additionalProperties": False},
+                lambda arguments: {"ok": True},
+            )
             for index in range(55)
-        }
-        with patch.object(server, "SCHEMAS", fake):
+        )
+        registry.register(ConnectorManifest(
+            "plugin", "Plugin", "Dynamically installed plugin", tools=tools,
+        ))
+        with patch.object(server, "get_default_registry", return_value=registry):
             first = server.handle_tools_list({}, 1)
             self.assertEqual(len(first["result"]["tools"]), 50)
             second = server.handle_tools_list({"cursor": first["result"]["nextCursor"]}, 2)
-            self.assertEqual(len(second["result"]["tools"]), 5)
+            self.assertEqual(len(second["result"]["tools"]), 20)
             bad = server.handle_tools_list({"cursor": "not-valid"}, 3)
             self.assertIn("error", bad)
+
+    def test_tools_list_includes_runtime_installed_plugin_tools(self):
+        registry = IntegrationRegistry()
+        registry.register(ConnectorManifest(
+            "custom", "Custom", "Runtime plugin",
+            tools=(ToolDefinition(
+                "custom_echo", "Echo input",
+                {"type": "object", "properties": {"value": {"type": "string"}}, "required": ["value"]},
+                lambda arguments: {"echo": arguments["value"]},
+            ),),
+        ))
+        with patch.object(server, "get_default_registry", return_value=registry):
+            response = server.handle_tools_list({}, 1)
+            names = {item["name"] for item in response["result"]["tools"]}
+            self.assertIn("custom_echo", names)
+            result = server.dispatch_tool("custom_echo", {"value": "dynamic"})
+        self.assertEqual(result, {"echo": "dynamic"})
 
     def test_jsonrpc_requests_without_ids_are_notifications(self):
         response = server.process_message({
