@@ -141,7 +141,9 @@ class OAuth2Client:
         request = urllib.request.Request(url, data=data, headers=headers, method="POST")
         try:
             with _NO_REDIRECT_OPENER.open(request, timeout=30) as response:
-                payload = response.read()
+                payload = response.read(MAX_OAUTH_RESPONSE_BYTES + 1)
+                if len(payload) > MAX_OAUTH_RESPONSE_BYTES:
+                    raise RuntimeError("OAuth token endpoint response exceeded the 2 MiB limit")
         except urllib.error.HTTPError as exc:
             exc.close()
             raise RuntimeError(f"OAuth token endpoint returned HTTP {exc.code}") from exc
@@ -163,7 +165,9 @@ class OAuth2Client:
         request = urllib.request.Request(url, headers=headers, method="GET")
         try:
             with _NO_REDIRECT_OPENER.open(request, timeout=30) as response:
-                payload = response.read()
+                payload = response.read(MAX_OAUTH_RESPONSE_BYTES + 1)
+                if len(payload) > MAX_OAUTH_RESPONSE_BYTES:
+                    raise RuntimeError("OAuth account-info response exceeded the 2 MiB limit")
         except urllib.error.HTTPError as exc:
             exc.close()
             raise RuntimeError(f"OAuth account-info endpoint returned HTTP {exc.code}") from exc
@@ -257,7 +261,10 @@ class OAuth2Client:
             form["client_id"] = self.config.client_id
         else:
             form["client_id"] = self.config.client_id
-        return self._post(self.config.token_url, form, headers)
+        result = self._post(self.config.token_url, form, headers)
+        if not isinstance(result, dict) or not isinstance(result.get("access_token"), str) or not result["access_token"]:
+            raise RuntimeError("OAuth token endpoint did not return a valid access_token")
+        return result
 
     def complete(
         self, state: str, code: str, account_id: str | None = None, *,
