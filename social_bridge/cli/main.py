@@ -10,6 +10,7 @@ from datetime import datetime
 from social_bridge.integrations import get_default_registry
 from social_bridge.connections import ConnectionStore
 from social_bridge.security.secrets import SecretCipher
+from social_bridge.security.rotation import rotate_master_key
 from social_bridge.security.api_keys import APIKeyStore
 from social_bridge.jobs import JobQueue
 from social_bridge.auth import OAuth2Client, OAuth2Config
@@ -150,6 +151,20 @@ def _generate_master_key(_args) -> int:
     print(SecretCipher.generate_key())
     print("Store this key in a trusted secret manager or environment variable named SOCIAL_BRIDGE_MASTER_KEY.", file=sys.stderr)
     print("Anyone with this key can decrypt stored connection credentials.", file=sys.stderr)
+    return 0
+
+def _rotate_master_key(args) -> int:
+    new_key = os.environ.get(args.new_key_env)
+    if not new_key:
+        raise ValueError(f"New master key environment variable {args.new_key_env} is missing or empty")
+    counts = rotate_master_key(new_key)
+    print(json.dumps({"rotated_records": counts}, indent=2))
+    print(
+        "Rotation committed. Restart every Social Bridge process with the new "
+        "SOCIAL_BRIDGE_MASTER_KEY. Retain the old key only as long as needed to "
+        "decrypt backups created before rotation.",
+        file=sys.stderr,
+    )
     return 0
 
 def _jobs_enqueue(args) -> int:
@@ -338,6 +353,15 @@ def build_parser() -> argparse.ArgumentParser:
     security_commands = security.add_subparsers(dest="subcommand", required=True)
     key = security_commands.add_parser("generate-key", help="Generate a Fernet master key")
     key.set_defaults(handler=_generate_master_key)
+
+    rotate_key = security_commands.add_parser(
+        "rotate-master-key", help="Atomically re-encrypt stored data with a new Fernet key",
+    )
+    rotate_key.add_argument(
+        "--new-key-env", default="SOCIAL_BRIDGE_NEW_MASTER_KEY",
+        help="Environment variable containing the new Fernet key; the key is never accepted on argv",
+    )
+    rotate_key.set_defaults(handler=_rotate_master_key)
 
     create_key = security_commands.add_parser("create-api-key", help="Create a remote REST API key")
     create_key.add_argument("--label", required=True)
