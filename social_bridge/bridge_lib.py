@@ -7,6 +7,7 @@ except as OAuth tokens sent to Google/Meta/TikTok/X over HTTPS.
 import json
 import logging
 import os
+import re
 import time
 import urllib.parse
 from pathlib import Path
@@ -154,16 +155,30 @@ def http_multipart(method, url, fields=None, files=None, headers=None):
         }
         form_fields = []
         for key, value in (fields or {}).items():
+            if (
+                not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", key)
+                or not isinstance(value, str) or "\r" in value or "\n" in value
+            ):
+                raise ValueError("Multipart field names and values must be safe strings")
             form_fields.append(f"{key}={value}")
         for field, file_info in (files or {}).items():
+            if not isinstance(field, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", field):
+                raise ValueError("Multipart file field name is invalid")
+            if not isinstance(file_info, tuple) or len(file_info) != 3:
+                raise ValueError("Multipart file values must be (filename, bytes, content_type)")
             filename, content, content_type = file_info
+            if not isinstance(filename, str) or not isinstance(content, bytes):
+                raise TypeError("Multipart filenames must be strings and file contents must be bytes")
+            if not isinstance(content_type, str) or not re.fullmatch(r"[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+", content_type):
+                raise ValueError("Multipart content_type must be a valid media type")
+            safe_filename = re.sub(r"[^A-Za-z0-9_.-]", "_", Path(filename).name)
             file_path = os.path.join(td, f"upload-{len(os.listdir(td))}")
             Path(file_path).write_bytes(content)
             try:
                 os.chmod(file_path, 0o600)
             except OSError:
                 pass
-            form_fields.append(f"{field}=@{file_path};filename={filename};type={content_type}")
+            form_fields.append(f"{field}=@{file_path};filename={safe_filename};type={content_type}")
         _write_curl_headers(
             header_config, safe_headers, url=url, form_fields=form_fields,
         )
