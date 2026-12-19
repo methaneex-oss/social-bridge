@@ -77,18 +77,27 @@ def route_request(method: str, target: str, body: bytes = b""):
                 "message": "Confirm approval of this exact tool call and provide an arguments object.",
             })
         try:
-            manifest, tool = registry.tool(request["tool_name"])
-            if not tool.requires_approval:
-                return _json(400, {"error": "approval_not_required"})
-            registry.authorize(
-                request["tool_name"],
-                {**request["arguments"], "approval_id": "pending-validation"},
-            )
             ttl = request.get("ttl_seconds", 300)
-            approval_id = ApprovalStore().create(
-                manifest.key, request["tool_name"], request["arguments"],
-                ttl_seconds=ttl,
-            )
+            if request["tool_name"] == "revoke_connection":
+                if set(request["arguments"]) != {"connection_id"}:
+                    return _json(400, {"error": "invalid_approval_request", "message": "revoke_connection approval requires exactly one connection_id"})
+                ConnectionStore().get_metadata(request["arguments"]["connection_id"])
+                approval_id = ApprovalStore().create(
+                    "social_bridge", "revoke_connection", request["arguments"],
+                    ttl_seconds=ttl,
+                )
+            else:
+                manifest, tool = registry.tool(request["tool_name"])
+                if not tool.requires_approval:
+                    return _json(400, {"error": "approval_not_required"})
+                registry.authorize(
+                    request["tool_name"],
+                    {**request["arguments"], "approval_id": "pending-validation"},
+                )
+                approval_id = ApprovalStore().create(
+                    manifest.key, request["tool_name"], request["arguments"],
+                    ttl_seconds=ttl,
+                )
         except PermissionError as exc:
             return _json(403, {"error": "approval_forbidden", "message": str(exc)})
         except (KeyError, ValueError, TypeError) as exc:
@@ -237,7 +246,19 @@ def route_request(method: str, target: str, body: bytes = b""):
     if method == "POST" and path.startswith("/api/v1/connections/") and path.endswith("/revoke"):
         connection_id = unquote(path[len("/api/v1/connections/"):-len("/revoke")].strip("/"))
         try:
+            request = json.loads(body.decode("utf-8") or "{}")
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return _json(400, {"error": "invalid_json"})
+        if not isinstance(request, dict) or not isinstance(request.get("approval_id"), str):
+            return _json(400, {"error": "approval_required", "message": "A one-time operator approval_id is required."})
+        try:
+            ApprovalStore().consume(
+                request["approval_id"], "social_bridge", "revoke_connection",
+                {"connection_id": connection_id},
+            )
             ConnectionStore().revoke(connection_id)
+        except PermissionError as exc:
+            return _json(403, {"error": "approval_forbidden", "message": str(exc)})
         except KeyError:
             return _json(404, {"error": "connection_not_found"})
         except RuntimeError as exc:
