@@ -3,7 +3,7 @@ import json
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from types import SimpleNamespace
 
 from social_bridge.web.server import route_request
@@ -68,15 +68,14 @@ class WebAPIContractTests(unittest.TestCase):
             with patch.dict(os.environ, {
                 "SOCIAL_BRIDGE_DATABASE": temp + "/actor.sqlite3",
             }):
-                registry = SimpleNamespace(execute=lambda *args, **kwargs: {"ok": True})
+                registry = SimpleNamespace(execute=Mock(return_value={"ok": True}))
                 with patch("social_bridge.web.server.get_default_registry", return_value=registry):
                     status, _, _ = route_request(
                         "POST", "/api/v1/tools/sample_tool/execute",
                         json.dumps({"arguments": {}}).encode(),
                         actor_id="api-key:agent-123",
                     )
-                from social_bridge.audit import ExecutionAuditStore
-                # The mocked registry intentionally has no audit store; test the forwarding contract directly.
+                # Test the actor identity forwarding contract directly.
                 self.assertEqual(status, 200)
                 self.assertEqual(registry.execute.call_args.kwargs["actor_id"], "api-key:agent-123")
 
