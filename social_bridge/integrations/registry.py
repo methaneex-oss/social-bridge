@@ -30,8 +30,16 @@ class ToolDefinition:
     required_scopes: tuple[str, ...] = ()
 
     def __post_init__(self):
-        if self.risk_level not in ("read", "write", "destructive"):
+        if not isinstance(self.name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", self.name):
+            raise ValueError("Tool name must be a non-empty identifier using letters, numbers, underscores, or hyphens")
+        if not isinstance(self.description, str) or not self.description.strip():
+            raise ValueError(f"Tool {self.name} requires a non-empty description")
+        if not isinstance(self.input_schema, Mapping):
+            raise TypeError(f"Input schema for {self.name} must be a mapping")
+        if not isinstance(self.risk_level, str) or self.risk_level not in ("read", "write", "destructive"):
             raise ValueError("risk_level must be read, write, or destructive")
+        if not isinstance(self.requires_approval, bool) or not isinstance(self.idempotent, bool):
+            raise ValueError("requires_approval and idempotent must be booleans")
         if self.risk_level == "read" and self.requires_approval:
             raise ValueError("Read-only tools cannot require write approval")
         if self.risk_level in ("write", "destructive") and not self.requires_approval:
@@ -78,10 +86,16 @@ class ConnectorManifest:
     tools: tuple[ToolDefinition, ...] = ()
 
     def __post_init__(self):
-        if not self.key or self.key.strip() != self.key:
-            raise ValueError("Connector key must be a non-empty normalized string")
-        if not self.display_name.strip():
+        if not isinstance(self.key, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", self.key):
+            raise ValueError("Connector key must be a normalized lowercase identifier")
+        if not isinstance(self.display_name, str) or not self.display_name.strip():
             raise ValueError("Connector display_name is required")
+        if not isinstance(self.description, str) or not self.description.strip():
+            raise ValueError("Connector description is required")
+        if any(not isinstance(item, str) or not item for item in self.categories):
+            raise ValueError("Connector categories must contain non-empty strings")
+        if any(not isinstance(item, str) or not item for item in self.auth_methods):
+            raise ValueError("Connector auth_methods must contain non-empty strings")
         names = [tool.name for tool in self.tools]
         if len(names) != len(set(names)):
             raise ValueError(f"Duplicate tool names in connector {self.key}")
