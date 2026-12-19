@@ -414,7 +414,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.handler(args))
-    except (KeyError, ValueError, TypeError, RuntimeError) as exc:
+    except (KeyError, ValueError, TypeError, RuntimeError, PermissionError) as exc:
         print(f"Social Bridge error: {exc}", file=sys.stderr)
         return 1
 
