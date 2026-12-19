@@ -1,5 +1,8 @@
 """CLI parser and command contract tests."""
 import unittest
+import json
+import os
+import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 from contextlib import redirect_stdout
@@ -123,6 +126,27 @@ class CLIContractTests(unittest.TestCase):
                 "approvals", "create", "youtube_upload",
                 "--arguments-json", "{}",
             ])
+
+    def test_operator_can_create_approval_for_connection_revocation(self):
+        from social_bridge.connections import ConnectionStore
+        from social_bridge.security.secrets import SecretCipher
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.dict(os.environ, {
+                "SOCIAL_BRIDGE_DATABASE": temp + "/cli-revoke.sqlite3",
+                "SOCIAL_BRIDGE_MASTER_KEY": SecretCipher.generate_key(),
+            }):
+                connection = ConnectionStore().save("sample", "account-1", "credential")
+                args = SimpleNamespace(
+                    tool_name="revoke_connection",
+                    arguments_json=json.dumps({"connection_id": connection.id}),
+                    ttl_seconds=300,
+                )
+                output = StringIO()
+                with redirect_stdout(output):
+                    self.assertEqual(cli._approval_create(args), 0)
+                payload = json.loads(output.getvalue())
+                self.assertEqual(payload["tool_name"], "revoke_connection")
+                self.assertTrue(payload["approval_id"])
 
     def test_audit_command_parses_filters(self):
         args = build_parser().parse_args([
