@@ -25,11 +25,27 @@ class InstagramPlatform:
 
     GRAPH_VERSION = "v21.0"
 
-    def __init__(self):
-        meta = meta_info()
+    def __init__(self, connection_id: str | None = None):
+        meta = meta_info(connection_id)
+        if not meta:
+            raise RuntimeError("Instagram is not configured. Complete the Meta Page/Instagram connection first.")
         self.ig_user_id = meta.get("ig_user_id")
         self.page_access_token = meta.get("page_access_token")
         self.page_id = meta.get("page_id")
+        if not self.ig_user_id or not self.page_access_token:
+            raise RuntimeError("Instagram credentials are incomplete: ig_user_id and page_access_token are required.")
+
+    def bridge_status(self, _: dict | None = None) -> Dict[str, Any]:
+        profile = self._api_request(
+            "GET", self.ig_user_id, params={"fields": "id,username"},
+        )
+        return {
+            "connected": True,
+            "ig_user_id": self.ig_user_id,
+            "username": profile.get("username"),
+            "page_id": self.page_id,
+            "provider_verified": True,
+        }
 
     def _api_request(
         self,
@@ -72,6 +88,30 @@ class InstagramPlatform:
 
         return response
 
+    def _wait_for_container(self, container_id: str, attempts: int = 60, interval: float = 5.0):
+        """Wait for Meta to report the media container is ready to publish."""
+        for _ in range(attempts):
+            status = self._api_request(
+                "GET", container_id, params={"fields": "status_code,status"}
+            )
+            state = status.get("status_code")
+            if state == "FINISHED":
+                return status
+            if state in ("ERROR", "EXPIRED"):
+                raise InstagramError(f"Instagram media processing failed: {status}")
+            time.sleep(interval)
+        raise TimeoutError(
+            f"Instagram container {container_id} did not reach FINISHED; publish was not attempted."
+        )
+
+    def _published_permalink(self, media_id: str):
+        try:
+            response = self._api_request("GET", media_id, params={"fields": "permalink"})
+            return response.get("permalink")
+        except Exception:
+            log.warning("Media %s was published but permalink lookup failed", media_id, exc_info=True)
+            return None
+
     def publish_reel(
         self,
         video_url: str,
@@ -110,36 +150,21 @@ class InstagramPlatform:
         if not media_id:
             raise InstagramError(f"Failed to create reel: {response}")
 
-        # Poll for processing completion
-        for attempt in range(60):  # ~5 minutes max
-            time.sleep(5)
-            status_response = self._api_request(
-                "GET",
-                f"{media_id}",
-                params={"fields": "status_code,status"},
-            )
-            status_code = status_response.get("status_code")
-            if status_code == "FINISHED":
-                break
-            if status_code in ("ERROR", "EXPIRED"):
-                raise InstagramError(f"Instagram processing failed: {status_response}")
+        self._wait_for_container(media_id)
 
-        # Publish the reel
         publish_response = self._api_request(
-            "POST",
-            f"{self.ig_user_id}/media_publish",
+            "POST", f"{self.ig_user_id}/media_publish",
             data={"creation_id": media_id},
         )
-
-        permalink = publish_response.get("permalink", "")
-        if not permalink:
-            # Build from media_id
-            permalink = f"https://www.instagram.com/reel/{media_id}/"
+        published_id = publish_response.get("id")
+        if not published_id:
+            raise InstagramError(f"Instagram publish response did not confirm a media ID: {publish_response}")
 
         return {
-            "media_id": media_id,
-            "permalink": permalink,
-            "status_code": "FINISHED",
+            "media_id": published_id,
+            "container_id": media_id,
+            "permalink": self._published_permalink(published_id),
+            "status_code": "PUBLISHED",
         }
 
     def publish_image_post(
@@ -175,32 +200,21 @@ class InstagramPlatform:
         if not media_id:
             raise InstagramError(f"Failed to create image post: {response}")
 
-        # Poll and publish (same pattern as reel)
-        for attempt in range(60):
-            time.sleep(5)
-            status_response = self._api_request(
-                "GET",
-                f"{media_id}",
-                params={"fields": "status_code,status"},
-            )
-            status_code = status_response.get("status_code")
-            if status_code == "FINISHED":
-                break
-            if status_code in ("ERROR", "EXPIRED"):
-                raise InstagramError(f"Instagram processing failed: {status_response}")
+        self._wait_for_container(media_id)
 
         publish_response = self._api_request(
-            "POST",
-            f"{self.ig_user_id}/media_publish",
+            "POST", f"{self.ig_user_id}/media_publish",
             data={"creation_id": media_id},
         )
-
-        permalink = publish_response.get("permalink", f"https://www.instagram.com/reel/{media_id}/")
+        published_id = publish_response.get("id")
+        if not published_id:
+            raise InstagramError(f"Instagram publish response did not confirm a media ID: {publish_response}")
 
         return {
-            "media_id": media_id,
-            "permalink": permalink,
-            "status_code": "FINISHED",
+            "media_id": published_id,
+            "container_id": media_id,
+            "permalink": self._published_permalink(published_id),
+            "status_code": "PUBLISHED",
         }
 
     def get_media_status(self, media_id: str) -> Dict[str, Any]:
@@ -219,35 +233,11 @@ class InstagramPlatform:
         )
 
     def _is_user_following_target(self, user_id: str, target_user_id: str) -> bool:
-        """Check if an Instagram user follows a target user/account.
-
-        Uses the Meta Graph API to check the user's following list.
-        This is best-effort and may be rate-limited or fail if permissions
-        are insufficient.
-
-        Args:
-            user_id: The Instagram user ID to check.
-            target_user_id: The Instagram user ID of the target account.
-
-        Returns:
-            True if the user appears to follow the target, False otherwise.
-        """
-        try:
-            # Check the user's following list for the target
-            # Graph API: /{user-id}/follows
-            response = self._api_request(
-                "GET",
-                f"{user_id}/follows",
-                params={"limit": 100},
-            )
-            followers_list = response.get("data", [])
-            following_ids = {str(f.get("id", "")) for f in followers_list if f.get("id")}
-            return target_user_id in following_ids
-        except Exception as e:
-            log.debug(f"Could not check follow status: {e}")
-            # Best-effort: if we can't determine, return False
-            # (automation will fall back to asking user to follow)
-            return False
+        """Not supported by the current Instagram Graph API permissions."""
+        raise NotImplementedError(
+            "The supported Instagram Graph API does not provide the follower-list lookup "
+            "required for this gate. Social Bridge will not guess a follow status."
+        )
 
     def get_recent_media(self, limit: int = 10) -> List[Dict[str, Any]]:
         """Get recent media posted by the connected Instagram account.
@@ -316,11 +306,8 @@ class InstagramPlatform:
         """
         response = self._api_request(
             "POST",
-            f"{self.ig_user_id}/comments",
-            data={
-                "comment_id": comment_id,
-                "message": message,
-            },
+            f"{comment_id}/replies",
+            data={"message": message},
         )
         return {
             "reply_id": response.get("id"),

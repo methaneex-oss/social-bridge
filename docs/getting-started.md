@@ -1,65 +1,124 @@
-# Getting Started with Social Bridge
+# Getting Started
 
-## Installation
+This guide sets up the current backend foundation. Social Bridge is an integration platform in active development, not a finished Composio replacement yet.
+
+## Install from source
+
+Requires Python 3.10 or newer.
 
 ```bash
-# Option 1: pip install
-pip install social-bridge
-
-# Option 2: From source
-git clone https://github.com/methaneex-oss/social-bridge
+git clone https://github.com/methaneex-oss/social-bridge.git
 cd social-bridge
-pip install -e .
-
-# Option 3: Docker
-docker pull ghcr.io/methaneex-oss/social-bridge:latest
+python -m pip install -e .
 ```
 
-## One-Time Setup (Free, ~15 minutes)
+## Configure credential encryption
 
-### YouTube (Y1-Y4)
-1. Go to [Google Cloud Console](https://console.cloud.google.com)
-2. Create a new project (free)
-3. Enable **YouTube Data API v3** under APIs & Services → Library
-4. Go to OAuth consent screen → External → add your email as a **Test user**
-5. Create OAuth client ID → **Desktop app** → Download JSON
-6. Save as `social-bridge/secrets/google_credentials.json`
-
-### Instagram / Meta (M1-M4)
-1. Go to [Meta Developers](https://developers.facebook.com)
-2. Create a free **Developer app**
-3. Save `{"app_id": "...", "app_secret": "..."}` as `social-bridge/secrets/meta_app.json`
-4. Your Instagram must be **Creator/Business** linked to a Facebook Page
-5. Use [Graph API Explorer](https://developers.facebook.com/tools/explorer/)
-6. Add permissions: `pages_show_list`, `pages_read_engagement`, `instagram_basic`,
-   `instagram_content_publish`, `business_management`
-7. Generate access token and run: `python3 social-bridge/auth_meta.py`
-8. Select your Facebook Page with linked Instagram → saves `meta_token.json`
-
-## Quick Start
+Generate a Fernet master key:
 
 ```bash
-# Authenticate
-social-bridge auth youtube
-social-bridge auth instagram
-
-# Check status
-social-bridge status
-
-# Start web UI
-social-bridge web
-
-# Or use MCP with Claude Code
-# claude mcp add --scope local social-bridge -- python3 /path/to/social-bridge/social_bridge/mcp/server.py
+social-bridge security generate-key
 ```
 
-## Using MCP with Claude Code
+Store the value in a trusted secret manager or the process environment as `SOCIAL_BRIDGE_MASTER_KEY`. Do not commit it or write it into the repository. Losing it makes encrypted credentials unrecoverable.
 
-After adding the MCP server, you can use tools like:
+The same key protects OAuth PKCE state and connection tokens, and encrypted background job arguments/results/errors.
 
-- `bridge_status` — check YouTube/Instagram connections
-- `youtube_upload` — upload a video to YouTube
-- `instagram_publish_reel` — publish a Reel to Instagram
-- `youtube_set_thumbnail` — set a custom thumbnail
+## Configure a connector's OAuth 2.0 settings
 
-Example: "Upload this mp4 to YouTube unlisted, and publish it as an Instagram reel with this caption."
+For a connector named `youtube`, configure:
+
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_CLIENT_ID`
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_AUTHORIZATION_URL`
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_TOKEN_URL`
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_REDIRECT_URI`
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_SCOPES` (comma-separated)
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_CLIENT_SECRET` where required
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_TOKEN_AUTH_METHOD` (`client_secret_post`, `client_secret_basic`, or `none`)
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_PKCE` (defaults to true)
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_INFO_URL` (optional authenticated profile endpoint)
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_ID_JSON_PATH` (required with account info URL, e.g. `items.0.id`)
+- `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_LABEL_JSON_PATH` (optional display-name path)
+
+Authorization and token endpoints must use HTTPS. Redirect URIs must use HTTPS or loopback HTTP for local development.
+
+Start authorization:
+
+```bash
+social-bridge auth begin youtube
+```
+
+Open the returned authorization URL. Complete authorization with the callback code and the same state:
+
+```bash
+social-bridge auth complete youtube --state STATE --code CODE --account-id PROVIDER_ACCOUNT_ID
+```
+
+The account ID can be supplied manually, or discovered automatically when the connector's authenticated profile endpoint and JSON paths are configured. Generic OAuth does not define a common account-profile endpoint. Refresh a connection with:
+
+```bash
+social-bridge auth refresh youtube CONNECTION_ID
+```
+
+YouTube, TikTok, and X token lookup can read encrypted connection credentials. Instagram still requires Meta-specific Page and Instagram account discovery and Page Access Token handling; its adapter has not completed migration to the generic encrypted store or explicit account selection.
+
+## Add an API-key connection
+
+Put the provider key in an environment variable rather than a command-line argument:
+
+```bash
+export NOTION_TOKEN="your-provider-key"
+social-bridge connections add-api-key notion --account-id workspace-1 --credential-env NOTION_TOKEN --scopes github:user:read,github:repo:read
+social-bridge connections list --connector notion
+```
+
+The CLI reads the secret from the named environment variable, stores it encrypted, and prints only connection metadata. For remote setup, use `POST /api/v1/connections` over HTTPS with a scoped `connections` API key. Connector executors can retrieve the secret with `ConnectionStore.get_api_key(connection_id)`; never put credentials into tool schemas or agent-visible results.
+
+## Discover tools
+
+```bash
+social-bridge connectors list
+social-bridge tools search upload
+social-bridge tools schema youtube_upload
+```
+
+A listed tool is a registered adapter, not proof of live provider authorization. YouTube, TikTok, and X tools accept `connection_id` to select a specific account. Retrieve IDs using `social-bridge connections list` or the `list_connections` MCP meta-tool.
+
+## Use MCP
+
+Run the MCP server:
+
+```bash
+social-bridge-mcp
+```
+
+For Claude Code, configure the command as an MCP stdio server using Claude Code's supported MCP configuration. The same server can be used by other MCP-compatible agents, including Codex.
+
+## Local REST API
+
+```bash
+social-bridge-web
+```
+
+The service listens on `127.0.0.1:8787` and exposes connector/tool discovery, execution, connection metadata, and job endpoints. Remote binding requires scoped API keys and a declared TLS-terminating reverse proxy; see [the REST API reference](api.md).
+
+## Background worker
+
+Queue a validated tool and run one worker pass:
+
+```bash
+social-bridge jobs enqueue youtube_status --arguments-json '{}'
+social-bridge worker run --once
+social-bridge jobs list
+```
+
+Run a persistent worker with `social-bridge worker run`.
+
+## Current limitations
+
+- Connector catalogue currently contains experimental YouTube, Instagram, TikTok, and X adapters plus a read-only GitHub connector using API-key authentication.
+- Instagram OAuth/account discovery is not migrated to the generic connection store.
+- Provider-side token revocation is connector-specific and not yet implemented generically.
+- Remote REST multi-tenancy, rate limiting, and production hardening remain incomplete.
+- Real provider-backed verification is still required for each connector operation.
+- The web frontend is intentionally deferred until the backend contracts and real provider operations are verified.

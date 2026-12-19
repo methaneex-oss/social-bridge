@@ -5,6 +5,7 @@ except as OAuth tokens sent to Google/Meta/TikTok/X over HTTPS.
 """
 
 import json
+import logging
 import os
 import time
 import urllib.parse
@@ -13,12 +14,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 SECRETS = HERE / "secrets"
 META_GRAPH = "https://graph.facebook.com/v21.0"
+log = logging.getLogger(__name__)
 
 
 def load_json(name):
     p = SECRETS / name
     if not p.exists():
         return None
+    if "token" in name:
+        log.warning(
+            "Reading legacy plaintext credential file %s; migrate this account to the encrypted connection store.",
+            p,
+        )
     return json.loads(p.read_text(encoding="utf-8"))
 
 
@@ -86,6 +93,91 @@ def http(method, url, data=None, headers=None, form=False, params=None):
         return status, hdrs, raw
 
 
+def http_multipart(method, url, fields=None, files=None, headers=None):
+    """curl-backed multipart/form-data request for media upload APIs."""
+    import subprocess
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        header_path = os.path.join(td, "headers")
+        body_path = os.path.join(td, "body")
+        cmd = [
+            "curl", "-s", "--max-time", "180", "-X", method,
+            "-D", header_path, "-o", body_path, "-w", "%{http_code}",
+        ]
+        for key, value in (headers or {}).items():
+            if key.lower() != "content-type":
+                cmd += ["-H", f"{key}: {value}"]
+        for key, value in (fields or {}).items():
+            cmd += ["-F", f"{key}={value}"]
+        for field, file_info in (files or {}).items():
+            filename, content, content_type = file_info
+            file_path = os.path.join(td, f"upload-{len(os.listdir(td))}")
+            with open(file_path, "wb") as output:
+                output.write(content)
+            cmd += ["-F", f"{field}=@{file_path};filename={filename};type={content_type}"]
+        cmd.append(url)
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"curl multipart failed {result.returncode}: {result.stderr[:400]}")
+        status = int(result.stdout.strip()[-3:])
+        response_headers = {}
+        if os.path.exists(header_path):
+            for line in open(header_path, errors="ignore").read().splitlines():
+                if ": " in line:
+                    key, value = line.split(": ", 1)
+                    response_headers[key] = value.strip()
+        body = open(body_path, "rb").read() if os.path.exists(body_path) else b""
+        if status >= 400:
+            raise RuntimeError(
+                f"HTTP {status} {method} {url.split('?')[0]}: "
+                f"{body.decode('utf-8', 'replace')[:800]}"
+            )
+        return status, response_headers, body
+
+
+def connection_token_data(connector, connection_id=None):
+    """Return one active encrypted-store token payload, refreshing when needed.
+
+    Multiple connected accounts require explicit account selection. The legacy
+    JSON fallback remains temporarily available for migration compatibility.
+    """
+    from datetime import datetime, timezone
+    from social_bridge.connections import ConnectionStore
+
+    store = ConnectionStore()
+    matches = store.list(connector=connector)
+    if connection_id is not None:
+        if not isinstance(connection_id, str) or not connection_id:
+            raise ValueError("connection_id must be a non-empty string")
+        matches = [item for item in matches if item.id == connection_id]
+        if len(matches) != 1:
+            raise KeyError(f"Active {connector} connection not found: {connection_id}")
+    else:
+        if not matches:
+            return None
+        selected_account = os.environ.get(
+            "SOCIAL_BRIDGE_" + connector.upper().replace("-", "_") + "_ACCOUNT_ID"
+        )
+        if selected_account:
+            matches = [item for item in matches if item.account_id == selected_account]
+        if len(matches) != 1:
+            env_name = "SOCIAL_BRIDGE_" + connector.upper().replace("-", "_") + "_ACCOUNT_ID"
+            raise RuntimeError(
+                f"Multiple {connector} accounts are connected or the selected account is missing; "
+                f"set {env_name} or pass connection_id."
+            )
+    connection = matches[0]
+    if connection.expires_at:
+        expires = datetime.fromisoformat(connection.expires_at)
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        if (expires - datetime.now(timezone.utc)).total_seconds() <= 120:
+            from social_bridge.auth.oauth2 import OAuth2Client, OAuth2Config
+            OAuth2Client(OAuth2Config.from_environment(connector), store).refresh(connection.id)
+    return json.loads(store.get_credential(connection.id))
+
+
 def google_client():
     raw = load_json("google_credentials.json")
     if not raw:
@@ -94,7 +186,13 @@ def google_client():
     return c["client_id"], c["client_secret"]
 
 
-def google_access_token():
+def google_access_token(connection_id=None):
+    connected = connection_token_data("youtube", connection_id=connection_id)
+    if connected:
+        access_token = connected.get("access_token")
+        if access_token:
+            return access_token
+        raise RuntimeError("Stored YouTube connection has no access_token; reauthorization is required.")
     tok = load_json("google_token.json")
     if not tok:
         raise RuntimeError("YouTube not connected: run auth flow")
@@ -114,10 +212,33 @@ def google_access_token():
     return tok["access_token"]
 
 
-def meta_info():
+def meta_info(connection_id: str | None = None):
+    if connection_id:
+        from social_bridge.connections import ConnectionStore
+
+        store = ConnectionStore()
+        connection = store.get_metadata(connection_id)
+        if connection.connector != "instagram":
+            raise PermissionError("Selected connection is not an Instagram connection")
+        try:
+            credential = json.loads(store.get_credential(connection_id))
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise RuntimeError("Stored Instagram connection credential is invalid") from exc
+        if not isinstance(credential, dict):
+            raise RuntimeError("Stored Instagram connection credential is invalid")
+        page_token = credential.get("page_access_token") or credential.get("access_token")
+        if credential.get("auth_type") == "api_key":
+            page_token = credential.get("api_key")
+        if not isinstance(page_token, str) or not page_token:
+            raise RuntimeError("Stored Instagram connection has no Page Access Token")
+        return {
+            "ig_user_id": connection.account_id,
+            "page_access_token": page_token,
+            "page_id": credential.get("page_id"),
+        }
     m = load_json("meta_token.json")
     if not m:
-        raise RuntimeError("Instagram/Meta not connected: run auth flow")
+        raise RuntimeError("Instagram/Meta not connected: add an encrypted Instagram connection")
     return m
 
 

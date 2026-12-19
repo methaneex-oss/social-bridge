@@ -1,0 +1,62 @@
+"""Background worker for registered integration tools."""
+from __future__ import annotations
+
+import logging
+import os
+import socket
+import threading
+import time
+
+from social_bridge.integrations import get_default_registry
+from social_bridge.jobs.queue import JobQueue
+
+log = logging.getLogger(__name__)
+
+
+class Worker:
+    def __init__(self, queue: JobQueue | None = None, worker_id: str | None = None):
+        self.queue = queue or JobQueue()
+        self.worker_id = worker_id or f"{socket.gethostname()}-{os.getpid()}"
+
+    def _heartbeat(self, job_id: str, stop: threading.Event) -> None:
+        while not stop.wait(60):
+            try:
+                if not self.queue.renew_lease(job_id, self.worker_id, lease_seconds=600):
+                    log.error("Lost lease for job %s", job_id)
+                    return
+            except Exception:
+                log.exception("Could not renew lease for job %s", job_id)
+                return
+
+    def run_once(self) -> bool:
+        self.queue.recover_expired()
+        job = self.queue.claim_next(self.worker_id, lease_seconds=600)
+        if job is None:
+            return False
+        stop = threading.Event()
+        heartbeat = threading.Thread(
+            target=self._heartbeat, args=(job.id, stop), daemon=True,
+        )
+        heartbeat.start()
+        try:
+            result = get_default_registry().execute(job.tool_name, job.arguments)
+            self.queue.complete(job.id, self.worker_id, result)
+            log.info("Job %s completed", job.id)
+        except Exception as exc:
+            log.exception("Job %s failed", job.id)
+            try:
+                self.queue.fail(job.id, self.worker_id, f"{type(exc).__name__}: {exc}")
+            except RuntimeError:
+                log.error("Could not persist failure because job %s lease was lost", job.id)
+        finally:
+            stop.set()
+            heartbeat.join(timeout=2)
+        return True
+
+    def run_forever(self, poll_interval: float = 2.0) -> None:
+        if poll_interval < 0.1:
+            raise ValueError("poll_interval must be at least 0.1 seconds")
+        log.info("Worker %s started", self.worker_id)
+        while True:
+            if not self.run_once():
+                time.sleep(poll_interval)

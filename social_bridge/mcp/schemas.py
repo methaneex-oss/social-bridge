@@ -1,178 +1,186 @@
-"""JSON schemas for Social Bridge MCP tools."""
+"""MCP schemas generated from the shared integration registry."""
+from social_bridge.integrations import get_default_registry
 
-SCHEMAS = {
-    "bridge_status": {
-        "name": "bridge_status",
-        "description": "Which of YouTube/Instagram are connected on this device, and as which account?",
+META_SCHEMAS = {
+    "list_connectors": {
+        "name": "list_connectors",
+        "description": "List available integration connectors and their authentication methods.",
+        "inputSchema": {"type": "object", "properties": {}, "required": []},
+    },
+    "search_tools": {
+        "name": "search_tools",
+        "description": "Search available integration tools by name or description; optionally filter by connector.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["status"]},
+                "query": {"type": "string"},
+                "connector": {"type": "string"},
             },
             "required": [],
+            "additionalProperties": False,
         },
     },
-    "youtube_upload": {
-        "name": "youtube_upload",
-        "description": "Upload a video file to the signed-in YouTube channel",
+    "get_tool_schema": {
+        "name": "get_tool_schema",
+        "description": "Retrieve the exact input schema for an integration tool before executing it.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}},
+            "required": ["name"],
+            "additionalProperties": False,
+        },
+    },
+    "enqueue_tool": {
+        "name": "enqueue_tool",
+        "description": "Queue a discovered tool for durable background execution. Side-effecting jobs are never automatically retried.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "file_path": {"type": "string"},
-                "title": {"type": "string"},
-                "description": {"type": "string"},
-                "tags": {"type": "array", "items": {"type": "string"}},
-                "privacyStatus": {
-                    "type": "string",
-                    "enum": ["private", "unlisted", "public"],
-                },
-                "category_id": {"type": "string"},
-                "made_for_kids": {"type": "boolean"},
-                "published_at": {
-                    "type": "string",
-                    "description": "RFC3339 datetime to schedule, e.g. 2026-12-12T10:00:00Z",
-                },
-                "thumbnail_path": {"type": "string"},
+                "name": {"type": "string"},
+                "arguments": {"type": "object"},
+                "idempotency_key": {"type": "string"},
             },
-            "required": ["file_path", "title"],
+            "required": ["name", "arguments"],
+            "additionalProperties": False,
         },
     },
-    "youtube_set_thumbnail": {
-        "name": "youtube_set_thumbnail",
-        "description": "Set a custom thumbnail on an uploaded YouTube video",
+    "list_jobs": {
+        "name": "list_jobs",
+        "description": "List background execution jobs and their statuses.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "video_id": {"type": "string"},
-                "thumbnail_path": {"type": "string"},
-            },
-            "required": ["video_id", "thumbnail_path"],
-        },
-    },
-    "youtube_status": {
-        "name": "youtube_status",
-        "description": "Check YouTube connection and channel",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {"type": "string", "enum": ["status"]},
+                "status": {"type": "string", "enum": ["queued", "running", "succeeded", "failed", "interrupted"]},
+                "limit": {"type": "integer"},
             },
             "required": [],
+            "additionalProperties": False,
         },
     },
-    "youtube_my_videos": {
-        "name": "youtube_my_videos",
-        "description": "List uploaded videos on the connected YouTube channel",
+    "get_job": {
+        "name": "get_job",
+        "description": "Inspect one background execution job.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"job_id": {"type": "string"}},
+            "required": ["job_id"],
+            "additionalProperties": False,
+        },
+    },
+    "retry_job": {
+        "name": "retry_job",
+        "description": "Manually retry a failed or interrupted job after checking whether its external side effect already occurred.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["my_videos"]},
+                "job_id": {"type": "string"},
+                "confirm_external_state_checked": {"type": "boolean"},
+                "approval_id": {"type": "string"},
+            },
+            "required": ["job_id", "confirm_external_state_checked"],
+            "additionalProperties": False,
+        },
+    },
+    "list_execution_events": {
+        "name": "list_execution_events",
+        "description": "List redacted execution audit metadata without raw tool arguments, results, or credentials.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "connector": {"type": "string"},
+                "tool_name": {"type": "string"},
+                "status": {"type": "string", "enum": ["running", "succeeded", "failed"]},
+                "limit": {"type": "integer"},
             },
             "required": [],
+            "additionalProperties": False,
         },
     },
-    "instagram_publish_reel": {
-        "name": "instagram_publish_reel",
-        "description": "Publish a Reel to the signed-in Instagram professional account",
+    "begin_auth": {
+        "name": "begin_auth",
+        "description": "Start an OAuth 2.0 Authorization Code + PKCE flow for a configured connector. Returns the authorization URL and one-time state.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"connector": {"type": "string"}},
+            "required": ["connector"],
+            "additionalProperties": False,
+        },
+    },
+    "complete_auth": {
+        "name": "complete_auth",
+        "description": "Complete a pending OAuth authorization using the callback code and state, then store tokens encrypted.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "video_url": {"type": "string"},
-                "caption": {"type": "string"},
-                "share_to_feed": {"type": "boolean"},
-                "thumb_offset_ms": {"type": "integer"},
+                "connector": {"type": "string"},
+                "state": {"type": "string"},
+                "code": {"type": "string"},
+                "account_id": {"type": "string"},
+                "account_label": {"type": "string"},
             },
-            "required": ["video_url"],
+            "required": ["connector", "state", "code"],
+            "additionalProperties": False,
         },
     },
-    "instagram_publish_image": {
-        "name": "instagram_publish_image",
-        "description": "Publish a static image post to Instagram",
+    "refresh_connection": {
+        "name": "refresh_connection",
+        "description": "Refresh an active OAuth connection for the specified connector.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "image_url": {"type": "string"},
-                "caption": {"type": "string"},
-                "share_to_feed": {"type": "boolean"},
+                "connector": {"type": "string"},
+                "connection_id": {"type": "string"},
             },
-            "required": ["image_url"],
+            "required": ["connector", "connection_id"],
+            "additionalProperties": False,
         },
     },
-    "instagram_status": {
-        "name": "instagram_status",
-        "description": "Check Instagram/Meta connection status",
+    "list_connections": {
+        "name": "list_connections",
+        "description": "List connection metadata without returning credential values.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["status"]},
-            },
-            "required": [],
-        },
-    },
-    "tiktok_upload": {
-        "name": "tiktok_upload",
-        "description": "Upload a video to TikTok",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "file_path": {"type": "string"},
-                "caption": {"type": "string"},
-                "privacy_level": {
-                    "type": "string",
-                    "enum": ["PUBLIC", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY"],
-                },
-                "cover_timestamp": {"type": "integer"},
-                "allow_comments": {"type": "boolean"},
-                "allow_duet": {"type": "boolean"},
-                "allow_stitch": {"type": "boolean"},
-            },
-            "required": ["file_path"],
-        },
-    },
-    "tiktok_status": {
-        "name": "tiktok_status",
-        "description": "Check TikTok connection status",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {"type": "string", "enum": ["status"]},
+                "connector": {"type": "string"},
+                "include_revoked": {"type": "boolean"},
             },
             "required": [],
+            "additionalProperties": False,
         },
     },
-    "x_upload_media": {
-        "name": "x_upload_media",
-        "description": "Upload media to X/Twitter",
+    "revoke_connection": {
+        "name": "revoke_connection",
+        "description": "Disable a connection inside Social Bridge and erase its locally stored credential. This does not guarantee revocation at the upstream provider.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"connection_id": {"type": "string"}},
+            "required": ["connection_id"],
+            "additionalProperties": False,
+        },
+    },
+    "execute_tool": {
+        "name": "execute_tool",
+        "description": "Execute a discovered integration tool using its declared arguments.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "file_path": {"type": "string"},
+                "name": {"type": "string"},
+                "arguments": {"type": "object"},
             },
-            "required": ["file_path"],
-        },
-    },
-    "x_create_post": {
-        "name": "x_create_post",
-        "description": "Create a post on X/Twitter",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "text": {"type": "string"},
-                "media_ids": {"type": "array", "items": {"type": "string"}},
-                "reply_to": {"type": "string"},
-            },
-            "required": ["text"],
-        },
-    },
-    "x_status": {
-        "name": "x_status",
-        "description": "Check X/Twitter connection status",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {"type": "string", "enum": ["status"]},
-            },
-            "required": [],
+            "required": ["name", "arguments"],
+            "additionalProperties": False,
         },
     },
 }
+
+
+def build_schemas():
+    registry = get_default_registry()
+    generated = {
+        tool.name: tool.public_schema()
+        for _, tool in registry.tools()
+    }
+    return {**META_SCHEMAS, **generated}
+
+
+SCHEMAS = build_schemas()

@@ -5,14 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "social-bridge"
 version = "2.0.0"
-description = "Free, open-source social publishing bridge: post to YouTube, Instagram, TikTok, X/Twitter and Facebook Pages from your own device via official APIs — no paid connectors, no subscriptions."
+description = "Free, open-source integration and tool-execution platform for people and AI agents."
 readme = "README.md"
 requires-python = ">=3.10"
+dependencies = ["cryptography>=42.0"]
 license = { text = "MIT" }
 authors = [
     { name = "methaneex-oss", email = "oss@methaneex.dev" },
 ]
-keywords = ["youtube", "instagram", "tiktok", "twitter", "facebook", "social-media", "api", "automation", "mcp", "claude-code"]
+keywords = ["integrations", "connectors", "automation", "mcp", "ai-agents", "cli", "api", "oauth", "open-source"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -23,9 +24,9 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
-    "Topic :: Communications :: Social Media",
     "Topic :: Internet :: WWW/HTTP",
-    "Topic :: Multimedia :: Video",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Networking",
 ]
 
 [project.scripts]

@@ -1,100 +1,243 @@
-# Social Bridge — Free, Open-Source Social Publishing
+# Social Bridge
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Docker](https://img.shields.io/badge/docker-ready-blue.svg)](https://docker.com)
+**Free, open-source integration and tool-execution infrastructure for people and AI agents.**
 
-> **Post to YouTube, Instagram, TikTok, X/Twitter, and Facebook Pages from your own device via official APIs — no paid connectors, no subscriptions, no middlemen.**
+Social Bridge is intended to provide a self-hosted alternative to integration platforms such as Composio and OOTTO. Its goal is to let users connect services, discover available capabilities, authorize actions, and execute those actions through MCP, CLI, REST APIs, SDKs, and background workers.
 
-Social Bridge is a self-hosted, privacy-first alternative to paid social automation platforms like OOTTO and Composio. Run it locally, on a VPS, or in Docker. Your tokens never leave your infrastructure.
+The project is being restructured around one provider-neutral integration registry and execution layer. The interfaces must be adapters over that shared backend—not separate implementations.
 
----
+> **Development status:** backend foundation in active development. The current connector catalog contains experimental YouTube, Instagram, TikTok, and X adapters plus a read-only GitHub connector using encrypted API-key connections. Generic OAuth, encrypted OAuth/API-key account storage, explicit account selection for YouTube, TikTok, X, and Instagram publishing, and per-tool provider-scope enforcement are implemented. Instagram's Meta OAuth/Page-discovery flow, provider-side revocation, live provider verification, user/tenant isolation, automated approval policies, key rotation, and the web application remain incomplete. Manual encrypted Page Access Token setup is supported. Do not interpret a listed connector or tool as proof that a provider account is connected or that a live operation has been verified.
 
-## ✨ Features
+## Product principles
 
-| Capability | YouTube | Instagram | TikTok | X/Twitter | Facebook Pages |
-|------------|:-------:|:---------:|:------:|:---------:|:--------------:|
-| **Publish Video/Reel** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Publish Image/Post** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Schedule Posts** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Set Thumbnail** | ✅ | — | ✅ | ✅ | ✅ |
-| **Analytics/Insights** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Comment Management** | ✅ | ✅ | — | ✅ | ✅ |
-| **MCP Server (Claude Code)** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **Web Dashboard** | ✅ | ✅ | ✅ | ✅ | ✅ |
-| **CLI** | ✅ | ✅ | ✅ | ✅ | ✅ |
+- Open source and free to self-host. Third-party providers may still charge for their own APIs, usage, quotas, or services.
+- Provider-neutral architecture: integrations are not limited to social media.
+- One shared source of truth for connector manifests, tool schemas, argument validation, and execution.
+- Explicit user authorization, per-tool risk metadata, and one-time approval tokens for side-effecting operations.
+- Credentials encrypted at rest; master-key management belongs to the operator.
+- No simulated success. Unsupported or unverified capabilities must fail explicitly.
+- Durable background jobs with visible states and no blind automatic replay of side-effecting operations.
+- MCP, CLI, REST, SDKs, and web must consume the same backend contracts.
 
----
+## Current backend foundation
 
-## 🚀 Quick Start
+| Component | Current implementation | Verification status |
+|---|---|---|
+| Connector registry | Provider-neutral manifest, validation, trusted entry-point plugins | 152 CI tests pass on Python 3.10–3.13; independent plugin review pending |
+| Tool discovery | Search connectors/tools and retrieve schemas | CI contract tests pass; third-party connector proof pending |
+| Argument validation | Required fields, types, enums, array items, unknown-property rejection | CI contract tests pass; full JSON Schema is not supported |
+| MCP | JSON-RPC stdio adapter, discovery/execution/connection/job/audit meta-tools; write tools require approval tokens | CI protocol tests pass; real Claude Code/Codex client test pending |
+| CLI | Connector/tool discovery, direct tool call, OAuth, connections, approvals, jobs, audit, worker, MCP and REST commands | CI parser/handler tests pass; full clean-machine smoke test pending |
+| REST | Shared registry, OAuth, connections, approvals, jobs, execution audit, scoped remote API keys | CI route/server/security tests pass; production deployment review pending |
+| Connection storage | SQLite metadata, Fernet OAuth/API-key credentials, generic OAuth PKCE, explicit account selection for YouTube/TikTok/X/Instagram publishing | Simulated OAuth/token tests pass; real provider OAuth and Meta OAuth/Page discovery pending |
+| Background jobs | Encrypted SQLite queue, leases, worker, interrupted state, explicit retry confirmation | CI queue/worker/recovery tests pass; production supervision/idempotency pending |
+| Scope authorization | Per-tool granted-scope checks and connector ownership validation | CI contract tests pass; real provider grants and tenant isolation pending |
+| Security | Encrypted credentials/jobs, hashed scoped API keys, per-tool scope checks, one-time write approvals, redacted execution audit, HTTPS remote SDK, loopback-default REST | CI security tests pass; independent security review and key rotation pending |
+| Web application | Not in this backend milestone | Intentionally deferred |
 
-### Option 1: Docker (Recommended)
+## Installation
+
+Requires Python 3.10 or newer.
+
 ```bash
-docker run -d \
-  --name social-bridge \
-  -p 8787:8787 \
-  -v ./data:/app/data \
-  -v ./secrets:/app/secrets \
-  ghcr.io/methaneex-oss/social-bridge:latest
-```
-
-### Option 2: Local Install
-```bash
-pip install social-bridge
-social-bridge auth youtube    # one-time OAuth
-social-bridge auth instagram  # one-time OAuth
-social-bridge web             # opens http://localhost:8787
-```
-
-### Option 3: From Source
-```bash
-git clone https://github.com/methaneex-oss/social-bridge
+git clone https://github.com/methaneex-oss/social-bridge.git
 cd social-bridge
-pip install -e .
-social-bridge auth youtube
-social-bridge web
+python -m pip install -e .
 ```
 
----
+## CLI
 
-## 🎯 Use Cases
+List available connector adapters:
 
-- **Content Creators**: Schedule a week of Shorts/Reels/TikToks from one dashboard
-- **Developers**: Add social publishing to your app via MCP or REST API
-- **Agencies**: Manage multiple client accounts from your own infrastructure
-- **AI Workflows**: Let Claude Code publish directly via MCP tools
+```bash
+social-bridge connectors list
+```
 
----
+Search available tools:
 
-## 🔐 Security & Privacy
+```bash
+social-bridge tools search upload
+social-bridge tools search --connector youtube
+```
 
-- **Zero Telemetry**: No tracking, no analytics, no phone-home
-- **Local-First**: Tokens stored encrypted in `./secrets/` — never leave your device
-- **Official APIs Only**: Uses Google YouTube Data API v3, Meta Graph API, TikTok API, X API v2, Facebook Graph API
-- **Open Source**: Audit every line at `github.com/methaneex-oss/social-bridge`
+Inspect a tool schema:
 
----
+```bash
+social-bridge tools schema youtube_upload
+```
 
-## 📖 Documentation
+Execute a tool directly:
 
-- [Getting Started](docs/getting-started.md)
-- [Platform Setup Guides](docs/platforms/)
-- [MCP Integration](docs/mcp.md)
-- [Web Dashboard](docs/web-dashboard.md)
-- [CLI Reference](docs/cli.md)
-- [Docker Deployment](docs/docker.md)
-- [API Reference](docs/api.md)
+```bash
+social-bridge tools call youtube_status --arguments-json '{"connection_id":"YOUR_CONNECTION_ID"}'
+```
 
----
+The command invokes the real adapter. It does not create a fake connection or simulate a successful provider response.
 
-## 🤝 Contributing
+## MCP
 
-PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+Run the stdio MCP server:
 
----
+```bash
+social-bridge-mcp
+```
 
-## ⭐ Star History
+The server exposes meta-tools for listing connectors, searching tools, retrieving tool schemas, executing tools, inspecting redacted execution history, and managing background jobs. Provider-specific tools are generated from the shared registry.
 
-If Social Bridge saves you from a subscription, please star the repo!
+Example Claude Code MCP configuration (adapt the command path/environment to your installation):
 
-[![Star History Chart](https://api.star-history.com/svg?repos=methaneex-oss/social-bridge&type=Date)](https://star-history.com/#methaneex-oss/social-bridge&Date)
+```json
+{
+  "mcpServers": {
+    "social-bridge": {
+      "command": "social-bridge-mcp"
+    }
+  }
+}
+```
+
+Codex and other MCP clients can use the same stdio server through their respective MCP configuration formats.
+
+## Local REST API
+
+Start the local API:
+
+```bash
+social-bridge-web
+```
+
+The server binds to `127.0.0.1:8787` by default. Remote binding is disabled unless explicitly enabled, a TLS-terminating reverse proxy is declared, and at least one active scoped API key exists.
+
+Create a key (the plaintext is shown once):
+
+```bash
+social-bridge security create-api-key --label "agent" --scopes read,execute,jobs,connections
+social-bridge security list-api-keys
+social-bridge security revoke-api-key KEY_ID
+```
+
+Scopes are `read`, `execute`, `jobs`, `connections`, and `admin`. Remote approval creation requires `admin`. For a remote deployment behind a trusted TLS reverse proxy, set `SOCIAL_BRIDGE_ALLOW_REMOTE=true` and `SOCIAL_BRIDGE_TLS_TERMINATED=true`, then bind to the appropriate interface. Remote requests must send `Authorization: Bearer YOUR_API_KEY`. The API itself does not terminate TLS. Multi-tenant isolation, rate limiting, and a production deployment review are still required before exposing it to untrusted networks.
+
+Available endpoints:
+
+- `GET /api/v1/health`
+- `GET /api/v1/connectors`
+- `GET /api/v1/tools?q=upload&connector=youtube`
+- `GET /api/v1/tools/{tool_name}`
+- `POST /api/v1/tools/{tool_name}/execute` with `{"arguments": {...}}`
+- `GET /api/v1/connections`
+- `POST /api/v1/connections` (store an API-key credential encrypted)
+- `POST /api/v1/auth/begin`
+- `POST /api/v1/auth/complete`
+- `POST /api/v1/auth/refresh`
+- `POST /api/v1/connections/{connection_id}/revoke` (local revocation only)
+- `POST /api/v1/approvals` (operator confirmation; remote requires admin scope)
+- `GET /api/v1/audit` (redacted execution history)
+- `GET /api/v1/jobs`
+- `POST /api/v1/jobs`
+- `GET /api/v1/jobs/{job_id}`
+- `POST /api/v1/jobs/{job_id}/retry` with `{"confirm_external_state_checked": true}`
+
+The REST server supports scoped API-key authentication for remote use behind TLS termination, but still requires multi-tenant isolation, rate limiting, and production hardening.
+
+## Credential encryption
+
+Generate a Fernet key:
+
+```bash
+social-bridge security generate-key
+```
+
+Store the output in a trusted secret manager or process environment as `SOCIAL_BRIDGE_MASTER_KEY`. Do not commit it, put it in a repository file, or expose it to an agent unnecessarily. Losing the key makes encrypted credentials unrecoverable.
+
+Connection metadata can be listed without exposing credential values. API-key credentials can be added through `social-bridge connections add-api-key` using `--credential-env` so the secret is not exposed in command arguments. Copy a connection ID and pass it as the optional `connection_id` argument to YouTube, TikTok, or X tools to select that account explicitly:
+
+```bash
+social-bridge connections list
+```
+
+The generic OAuth 2.0 Authorization Code + PKCE flow is available after configuring provider-specific environment variables. For a connector key such as `youtube`, set `SOCIAL_BRIDGE_YOUTUBE_OAUTH_CLIENT_ID`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_AUTHORIZATION_URL`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_TOKEN_URL`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_REDIRECT_URI`, `SOCIAL_BRIDGE_YOUTUBE_OAUTH_SCOPES`, and `SOCIAL_BRIDGE_YOUTUBE_OAUTH_CLIENT_SECRET` where required. For automatic account identity discovery, also configure `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_INFO_URL` and `SOCIAL_BRIDGE_YOUTUBE_OAUTH_ACCOUNT_ID_JSON_PATH` (plus optional `ACCOUNT_LABEL_JSON_PATH`). Otherwise, supply the stable account ID manually. See [the backend architecture](docs/architecture/BACKEND_ARCHITECTURE.md) for all configuration options. See [the backend architecture](docs/architecture/BACKEND_ARCHITECTURE.md) for all configuration options.
+
+```bash
+social-bridge auth begin youtube
+social-bridge auth complete youtube --state STATE --code CODE --account-id PROVIDER_ACCOUNT_ID
+social-bridge auth refresh youtube CONNECTION_ID
+```
+
+YouTube, TikTok, and X adapters can read encrypted connection credentials. Legacy plaintext token-file fallback remains temporarily and emits a migration warning. Instagram still needs its Meta-specific Page/Instagram account discovery and Page Access Token flow before it can use the generic encrypted connection store. Provider-side token revocation is also not yet implemented generically.
+
+## Python SDK
+
+Use the in-process SDK when your Python application runs alongside Social Bridge, or the HTTP client when connecting to a running REST service:
+
+```python
+from social_bridge.sdk import RemoteSocialBridgeClient
+
+client = RemoteSocialBridgeClient(
+    "http://127.0.0.1:8787",
+)
+connectors = client.connectors()
+tools = client.search_tools("upload")
+```
+
+For remote deployments, pass a scoped API key to `RemoteSocialBridgeClient(base_url, api_key=...)`. The HTTP client uses the same REST contracts as MCP, CLI, and workers.
+
+## Background jobs
+
+Queue a tool:
+
+```bash
+social-bridge jobs enqueue youtube_status --arguments-json '{}'
+```
+
+Run one worker pass:
+
+```bash
+social-bridge worker run --once
+```
+
+Run a persistent worker:
+
+```bash
+social-bridge worker run
+```
+
+For write tools, first create an approval token with `social-bridge approvals create TOOL_NAME --arguments-json '{...}' --confirm`; include the returned `approval_id` in the exact tool arguments. Tokens are single-use and bound to the exact operation.
+
+Inspect execution history with `social-bridge audit list` or MCP `list_execution_events`.
+
+Inspect jobs:
+
+```bash
+social-bridge jobs list
+social-bridge jobs get JOB_ID
+social-bridge jobs retry JOB_ID --confirm-external-state-checked
+```
+
+Job arguments and results are encrypted at rest with the same master key. Jobs are not automatically retried after failures or worker interruption. A failed/interrupted write job requires a fresh approval token for manual retry. An external operation may have succeeded immediately before a worker crashed; inspect the provider before manually retrying to avoid duplicate side effects. The queue is designed for recoverable, at-least-once execution—not a false exactly-once guarantee.
+
+## Backend completion gates
+
+The backend is not considered complete until all of the following are demonstrated:
+
+1. Clean install and package entry points work on supported Python versions.
+2. MCP handshake, tool discovery, schema retrieval, tool calls, notifications, and errors work in real clients.
+3. CLI commands work from a clean install without repository-path hacks.
+4. REST endpoints pass HTTP integration tests and remain protected from remote access until authentication exists.
+5. OAuth connection creation, refresh, expiry, revocation, and multi-account selection use the encrypted connection store.
+6. Provider adapters use the shared connection lifecycle and least-privilege scopes.
+7. Workers survive restart, lease expiry, concurrent claims, and failure without blind duplicate execution.
+8. Real provider-backed tests verify each supported operation and permission boundary.
+9. Security tests cover credential confidentiality, key loss/wrong key, path handling, and unauthorized access.
+10. MCP, CLI, REST, and SDK all execute the same backend operations.
+11. Documentation and capability claims match verified behavior.
+
+The web frontend is deliberately deferred until these backend gates are met.
+
+## Contributing
+
+Contributions are welcome. Connector implementations must provide a manifest, explicit auth requirements, typed tool schemas, safe execution behavior, tests, and documentation. Never advertise an operation as supported solely because a schema or UI control exists.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
