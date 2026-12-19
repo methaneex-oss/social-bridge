@@ -189,9 +189,10 @@ def _redact_sensitive(value):
         redacted = {}
         for key, item in value.items():
             normalized = str(key).lower()
-            if any(part in normalized for part in (
-                "approval_id", "api_key", "access_token", "refresh_token",
-                "client_secret", "password", "credential", "secret",
+            compact = normalized.replace("_", "").replace("-", "")
+            if any(part in compact for part in (
+                "approvalid", "apikey", "accesstoken", "refreshtoken",
+                "clientsecret", "password", "credential", "secret",
             )):
                 redacted[key] = "[REDACTED]"
             else:
