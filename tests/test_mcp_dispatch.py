@@ -1,5 +1,7 @@
 """Contract tests for the MCP adapter and shared integration registry."""
 import unittest
+import os
+import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -7,6 +9,9 @@ from social_bridge.integrations.registry import (
     ConnectorManifest, IntegrationRegistry, ToolDefinition,
 )
 from social_bridge.mcp import schemas, server
+from social_bridge.connections import ConnectionStore
+from social_bridge.security.secrets import SecretCipher
+from social_bridge.approvals import ApprovalStore
 
 
 class IntegrationRegistryTests(unittest.TestCase):
@@ -166,6 +171,31 @@ class MCPDispatchTests(unittest.TestCase):
             "params": {"name": "youtube_status", "arguments": []},
         })
         self.assertEqual(response["error"]["code"], -32602)
+
+    def test_connection_revocation_requires_one_time_operator_approval(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.dict(os.environ, {
+                "SOCIAL_BRIDGE_DATABASE": temp + "/mcp-revoke.sqlite3",
+                "SOCIAL_BRIDGE_MASTER_KEY": SecretCipher.generate_key(),
+            }):
+                connection = ConnectionStore().save(
+                    "sample", "account-1", "encrypted-token",
+                )
+                with self.assertRaises(PermissionError):
+                    server.dispatch_tool("revoke_connection", {
+                        "connection_id": connection.id,
+                    })
+                approval = ApprovalStore().create(
+                    "social_bridge", "revoke_connection",
+                    {"connection_id": connection.id},
+                )
+                result = server.dispatch_tool("revoke_connection", {
+                    "connection_id": connection.id,
+                    "approval_id": approval,
+                })
+                self.assertEqual(result["status"], "locally_revoked")
+                with self.assertRaises(PermissionError):
+                    ConnectionStore().get_credential(connection.id)
 
     def test_tools_list_paginates_and_rejects_bad_cursor(self):
         registry = IntegrationRegistry()
