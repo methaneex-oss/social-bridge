@@ -206,10 +206,14 @@ def handle_tools_call(msg: dict) -> dict:
             "content": [{"type": "text", "text": json.dumps(result, default=str)}],
         })
     except Exception as exc:
-        log.exception("MCP tool execution failed: %s", name)
+        log.error("MCP tool execution failed: %s (%s)", name, type(exc).__name__)
+        if isinstance(exc, (KeyError, ValueError, TypeError, PermissionError)):
+            message = f"{type(exc).__name__}: {exc}"
+        else:
+            message = f"{type(exc).__name__}: provider execution failed; inspect local Social Bridge logs."
         return make_result(msg_id, {
             "isError": True,
-            "content": [{"type": "text", "text": f"{type(exc).__name__}: {exc}"}],
+            "content": [{"type": "text", "text": message}],
         })
 
 
