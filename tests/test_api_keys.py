@@ -55,6 +55,17 @@ class APIKeyStoreTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
 
+    def test_malformed_and_oversized_tokens_fail_closed(self):
+        self.assertIsNone(self.store.verify(None))
+        self.assertIsNone(self.store.verify("x" * 10000))
+        self.assertIsNone(self.store.verify("sb_live_id_"))
+
+    def test_non_string_labels_and_non_string_scopes_are_rejected(self):
+        with self.assertRaises(ValueError):
+            self.store.create(None, ["read"])
+        with self.assertRaises(ValueError):
+            self.store.create("automation", ["read", 7])
+
     def test_invalid_scopes_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "Scopes"):
             self.store.create("bad", ["root"])
