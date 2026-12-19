@@ -49,10 +49,10 @@ def _write_curl_headers(path, headers):
     for key, value in headers.items():
         if not isinstance(key, str) or not isinstance(value, str):
             raise TypeError("HTTP header names and values must be strings")
-        if any(char in key or char in value for char in ("\\r", "\\n")):
+        if any(char in key or char in value for char in ("\r", "\n")):
             raise ValueError("HTTP header names and values must not contain newlines")
         lines.append("header = " + json.dumps(f"{key}: {value}"))
-    Path(path).write_text("\\n".join(lines), encoding="utf-8")
+    Path(path).write_text("\n".join(lines), encoding="utf-8")
 
 
 def _validate_provider_url(url):
@@ -93,7 +93,6 @@ def http(method, url, data=None, headers=None, form=False, params=None):
             body = json.dumps(data).encode()
             h.setdefault("Content-Type", "application/json")
 
-    _validate_provider_url(url)
     with tempfile.TemporaryDirectory() as td:
         header_config = os.path.join(td, "curl-headers.conf")
         body_path = os.path.join(td, "body")
@@ -141,6 +140,7 @@ def http_multipart(method, url, fields=None, files=None, headers=None):
     import subprocess
     import tempfile
 
+    _validate_provider_url(url)
     with tempfile.TemporaryDirectory() as td:
         header_config = os.path.join(td, "curl-headers.conf")
         response_headers_path = os.path.join(td, "response-headers")
