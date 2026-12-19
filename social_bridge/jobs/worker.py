@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import socket
 import threading
@@ -53,10 +54,15 @@ class Worker:
             heartbeat.join(timeout=2)
         return True
 
-    def run_forever(self, poll_interval: float = 2.0) -> None:
-        if poll_interval < 0.1:
-            raise ValueError("poll_interval must be at least 0.1 seconds")
+    def run_forever(
+        self, poll_interval: float = 2.0,
+        stop_event: threading.Event | None = None,
+    ) -> None:
+        if not math.isfinite(poll_interval) or poll_interval < 0.1:
+            raise ValueError("poll_interval must be a finite number of at least 0.1 seconds")
+        stop_event = stop_event or threading.Event()
         log.info("Worker %s started", self.worker_id)
-        while True:
+        while not stop_event.is_set():
             if not self.run_once():
-                time.sleep(poll_interval)
+                stop_event.wait(poll_interval)
+        log.info("Worker %s stopped", self.worker_id)
