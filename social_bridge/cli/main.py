@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
+import threading
 import sys
 from datetime import datetime
 
@@ -268,8 +270,24 @@ def _worker_run(args) -> int:
     worker = Worker()
     if args.once:
         print("Processed one job." if worker.run_once() else "No due jobs.")
-    else:
-        worker.run_forever(poll_interval=args.poll_interval)
+        return 0
+
+    stop_event = threading.Event()
+    previous_handlers = {}
+
+    def request_stop(_signum, _frame):
+        stop_event.set()
+
+    try:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            previous_handlers[signum] = signal.getsignal(signum)
+            signal.signal(signum, request_stop)
+        worker.run_forever(
+            poll_interval=args.poll_interval, stop_event=stop_event,
+        )
+    finally:
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
     return 0
 
 
