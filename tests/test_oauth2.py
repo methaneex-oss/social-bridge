@@ -136,6 +136,25 @@ class OAuth2Tests(unittest.TestCase):
                 )
         opener.assert_called_once()
 
+    def test_oauth_http_clients_bound_provider_response_size(self):
+        from unittest.mock import patch
+        class OversizedResponse:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, limit):
+                return b"x" * limit
+        with patch("social_bridge.auth.oauth2._NO_REDIRECT_OPENER.open", return_value=OversizedResponse()):
+            with self.assertRaisesRegex(RuntimeError, "2 MiB limit"):
+                OAuth2Client._http_post(
+                    "https://provider.example/token", {}, {},
+                )
+            with self.assertRaisesRegex(RuntimeError, "2 MiB limit"):
+                OAuth2Client._http_get_json(
+                    "https://provider.example/me", {},
+                )
+
     def test_oauth_endpoints_reject_userinfo_and_fragments(self):
         with self.assertRaisesRegex(ValueError, "authorization_url"):
             OAuth2Config(
