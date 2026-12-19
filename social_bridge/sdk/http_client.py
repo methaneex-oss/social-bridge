@@ -182,8 +182,10 @@ class RemoteSocialBridgeClient:
             "connector": connector, "connection_id": connection_id,
         })
 
-    def revoke_connection(self, connection_id: str):
+    def revoke_connection(self, connection_id: str, *, approval_id: str):
+        if not isinstance(approval_id, str) or not approval_id:
+            raise ValueError("A one-time operator approval_id is required")
         return self._request(
             "POST", "/api/v1/connections/" + quote(connection_id, safe="") + "/revoke",
-            {},
+            {"approval_id": approval_id},
         )
