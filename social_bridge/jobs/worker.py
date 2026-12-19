@@ -46,7 +46,10 @@ class Worker:
         except Exception as exc:
             log.error("Job %s failed (%s)", job.id, type(exc).__name__)
             try:
-                self.queue.fail(job.id, self.worker_id, f"{type(exc).__name__}: {exc}")
+                self.queue.fail(
+                    job.id, self.worker_id,
+                    f"{type(exc).__name__}: provider execution failed; inspect secure local diagnostics.",
+                )
             except RuntimeError:
                 log.error("Could not persist failure because job %s lease was lost", job.id)
         finally:
