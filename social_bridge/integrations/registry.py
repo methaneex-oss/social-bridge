@@ -129,6 +129,7 @@ def validate_arguments(schema: Mapping[str, Any], value: dict[str, Any], path: s
         validator.iter_errors(value),
         key=lambda error: (
             tuple(str(part) for part in error.absolute_path),
+            {"type": 0, "required": 1, "additionalProperties": 2, "enum": 3}.get(error.validator, 4),
             str(error.validator),
         ),
     )
