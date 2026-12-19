@@ -1,6 +1,7 @@
 """YouTube platform connector for Social Bridge."""
 
 import json, logging, mimetypes, re, urllib.parse
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 
@@ -80,6 +81,16 @@ class YouTubePlatform:
         session = hdrs.get("Location") or hdrs.get("location")
         if not session:
             raise YouTubeError("No upload URL from YouTube")
+        upload_url = urlsplit(session)
+        if (
+            upload_url.scheme != "https" or not upload_url.hostname
+            or upload_url.username or upload_url.password
+            or not (
+                upload_url.hostname == "googleapis.com"
+                or upload_url.hostname.endswith(".googleapis.com")
+            )
+        ):
+            raise YouTubeError("YouTube returned an unexpected resumable upload URL; refusing to upload media.")
 
         CHUNK = 8 * 1024 * 1024
         start = 0
@@ -140,7 +151,8 @@ class YouTubePlatform:
         token = self._access_token()
         boundary = "bridge" + uuid.uuid4().hex
         data = path.read_bytes()
-        body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{path.name}\"\r\n"
+        safe_filename = path.name.replace("\\", "_").replace('"', "_").replace("\r", "_").replace("\n", "_")
+        body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{safe_filename}\"\r\n"
                 f"Content-Type: {mimetypes.guess_type(str(path))[0] or 'image/jpeg'}\r\n\r\n").encode() + data \
             + f"\r\n--{boundary}--\r\n".encode()
         url = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set?"
