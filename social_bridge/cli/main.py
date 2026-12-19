@@ -55,7 +55,7 @@ def _tools_call(args) -> int:
     if not isinstance(payload, dict):
         raise SystemExit("Tool arguments must be a JSON object.")
     registry = get_default_registry()
-    result = registry.execute(args.name, payload)
+    result = registry.execute(args.name, payload, actor_id="cli")
     print(json.dumps(result, indent=2, default=str))
     return 0
 
