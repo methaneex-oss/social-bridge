@@ -36,6 +36,8 @@ class ToolDefinition:
             raise ValueError(f"Tool {self.name} requires a non-empty description")
         if not isinstance(self.input_schema, Mapping):
             raise TypeError(f"Input schema for {self.name} must be a mapping")
+        if not callable(self.executor):
+            raise TypeError(f"Executor for {self.name} must be callable")
         if not isinstance(self.risk_level, str) or self.risk_level not in ("read", "write", "destructive"):
             raise ValueError("risk_level must be read, write, or destructive")
         if not isinstance(self.requires_approval, bool) or not isinstance(self.idempotent, bool):
@@ -58,8 +60,6 @@ class ToolDefinition:
             required = self.input_schema.get("required", [])
             if properties.get("connection_id", {}).get("type") != "string" or "connection_id" not in required:
                 raise ValueError("Scoped tools must declare required string connection_id input")
-            if any(not isinstance(scope, str) or not scope for scope in self.required_scopes):
-                raise ValueError("required_scopes must contain non-empty strings")
 
     def public_schema(self) -> dict[str, Any]:
         return {
@@ -96,10 +96,14 @@ class ConnectorManifest:
             raise ValueError("Connector display_name is required")
         if not isinstance(self.description, str) or not self.description.strip():
             raise ValueError("Connector description is required")
-        if any(not isinstance(item, str) or not item for item in self.categories):
-            raise ValueError("Connector categories must contain non-empty strings")
-        if any(not isinstance(item, str) or not item for item in self.auth_methods):
-            raise ValueError("Connector auth_methods must contain non-empty strings")
+        if not isinstance(self.categories, tuple) or any(
+            not isinstance(item, str) or not item for item in self.categories
+        ):
+            raise ValueError("Connector categories must be a tuple of non-empty strings")
+        if not isinstance(self.auth_methods, tuple) or any(
+            not isinstance(item, str) or not item for item in self.auth_methods
+        ):
+            raise ValueError("Connector auth_methods must be a tuple of non-empty strings")
         if not isinstance(self.tools, tuple) or any(
             not isinstance(tool, ToolDefinition) for tool in self.tools
         ):
