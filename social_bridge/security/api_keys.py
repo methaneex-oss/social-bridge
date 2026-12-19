@@ -66,6 +66,10 @@ class APIKeyStore:
         self, label: str, scopes: list[str], expires_at: str | None = None,
     ) -> tuple[str, dict]:
         allowed = {"read", "execute", "jobs", "connections", "admin"}
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("API key label is required")
+        if not isinstance(scopes, list) or any(not isinstance(scope, str) for scope in scopes):
+            raise ValueError("API key scopes must be a list of strings")
         normalized = sorted(set(scopes))
         if not label.strip():
             raise ValueError("API key label is required")
@@ -93,8 +97,10 @@ class APIKeyStore:
         }
 
     def verify(self, token: str) -> dict | None:
+        if not isinstance(token, str) or len(token) > 256:
+            return None
         parts = token.split("_", 3)
-        if len(parts) != 4 or parts[0:2] != ["sb", "live"]:
+        if len(parts) != 4 or parts[0:2] != ["sb", "live"] or not parts[3]:
             return None
         key_id = parts[2]
         with self._connect() as db:
