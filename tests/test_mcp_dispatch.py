@@ -185,9 +185,10 @@ class MCPDispatchTests(unittest.TestCase):
                 connection = ConnectionStore().save(
                     "sample", "account-1", "encrypted-token",
                 )
-                with self.assertRaises(PermissionError):
+                with self.assertRaisesRegex(ValueError, "approval_id is required"):
                     server.dispatch_tool("revoke_connection", {
                         "connection_id": connection.id,
+                        "approval_id": "",
                     })
                 approval = ApprovalStore().create(
                     "social_bridge", "revoke_connection",
