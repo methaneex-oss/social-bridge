@@ -12,6 +12,12 @@ def platform():
 
 
 class XConnectorTests(unittest.TestCase):
+    def test_plaintext_legacy_token_file_is_not_used(self):
+        with patch("social_bridge.bridge_lib.connection_token_data", return_value=None), \
+             patch("social_bridge.bridge_lib.load_json", side_effect=AssertionError("legacy token file accessed")):
+            with self.assertRaisesRegex(RuntimeError, "access token is missing"):
+                XPlatform()
+
     def test_media_upload_uses_v2_init_append_finalize(self):
         instance = platform()
         calls = []
