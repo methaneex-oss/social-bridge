@@ -16,6 +16,12 @@ def platform():
 
 
 class TikTokConnectorTests(unittest.TestCase):
+    def test_plaintext_legacy_token_file_is_not_used(self):
+        with patch("social_bridge.bridge_lib.connection_token_data", return_value=None), \
+             patch("social_bridge.bridge_lib.load_json", side_effect=AssertionError("legacy token file accessed")):
+            with self.assertRaisesRegex(RuntimeError, "not connected"):
+                TikTokPlatform()
+
     def test_direct_post_uses_creator_options_upload_and_status_confirmation(self):
         instance = platform()
         calls = []
