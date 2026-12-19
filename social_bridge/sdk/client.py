@@ -95,8 +95,12 @@ class SocialBridgeClient:
         client = OAuth2Client(OAuth2Config.from_environment(connector), self.connections)
         return client.refresh(connection_id)
 
-    def revoke_connection(self, connection_id: str) -> None:
-        """Revoke locally; upstream provider revocation is connector-specific."""
+    def revoke_connection(self, connection_id: str, *, approval_id: str) -> None:
+        """Revoke locally after consuming a one-time operator approval."""
+        ApprovalStore().consume(
+            approval_id, "social_bridge", "revoke_connection",
+            {"connection_id": connection_id},
+        )
         self.connections.revoke(connection_id)
 
     def create_approval(
@@ -105,6 +109,14 @@ class SocialBridgeClient:
     ) -> str:
         if confirm is not True:
             raise ValueError("Explicit confirmation is required to create a tool approval")
+        if tool_name == "revoke_connection":
+            if not isinstance(arguments, dict) or set(arguments) != {"connection_id"}:
+                raise ValueError("revoke_connection approval requires exactly one connection_id")
+            self.connections.get_metadata(arguments["connection_id"])
+            return ApprovalStore().create(
+                "social_bridge", "revoke_connection", arguments,
+                ttl_seconds=ttl_seconds,
+            )
         manifest, tool = self.registry.tool(tool_name)
         if not tool.requires_approval:
             raise ValueError(f"{tool_name} does not require an approval token")
