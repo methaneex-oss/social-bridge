@@ -264,38 +264,17 @@ def connection_token_data(connector, connection_id=None):
     return json.loads(store.get_credential(connection.id))
 
 
-def google_client():
-    raw = load_json("google_credentials.json")
-    if not raw:
-        raise RuntimeError("YouTube not set up: missing secrets/google_credentials.json")
-    c = raw.get("installed") or raw.get("web") or raw
-    return c["client_id"], c["client_secret"]
-
-
 def google_access_token(connection_id=None):
     connected = connection_token_data("youtube", connection_id=connection_id)
-    if connected:
-        access_token = connected.get("access_token")
-        if access_token:
-            return access_token
+    if not connected:
+        raise RuntimeError(
+            "YouTube is not connected in the encrypted connection store; "
+            "complete OAuth authorization with social-bridge auth begin youtube."
+        )
+    access_token = connected.get("access_token")
+    if not access_token:
         raise RuntimeError("Stored YouTube connection has no access_token; reauthorization is required.")
-    tok = load_json("google_token.json")
-    if not tok:
-        raise RuntimeError("YouTube not connected: run auth flow")
-    if tok.get("expires_at", 0) - time.time() > 120 and tok.get("access_token"):
-        return tok["access_token"]
-    cid, secret = google_client()
-    _, _, body = http("POST", "https://oauth2.googleapis.com/token", {
-        "grant_type": "refresh_token",
-        "refresh_token": tok["refresh_token"],
-        "client_id": cid,
-        "client_secret": secret,
-    }, form=True)
-    fresh = json.loads(body)
-    tok["access_token"] = fresh["access_token"]
-    tok["expires_at"] = time.time() + int(fresh.get("expires_in", 3600))
-    save_json("google_token.json", tok)
-    return tok["access_token"]
+    return access_token
 
 
 def meta_info(connection_id: str | None = None):
@@ -322,10 +301,10 @@ def meta_info(connection_id: str | None = None):
             "page_access_token": page_token,
             "page_id": credential.get("page_id"),
         }
-    m = load_json("meta_token.json")
-    if not m:
-        raise RuntimeError("Instagram/Meta not connected: add an encrypted Instagram connection")
-    return m
+    raise RuntimeError(
+        "Instagram/Meta is not connected in the encrypted connection store; "
+        "add an encrypted Instagram Page-token connection."
+    )
 
 
 def meta_app():
