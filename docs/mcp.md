@@ -38,6 +38,6 @@ Set `SOCIAL_BRIDGE_MASTER_KEY` before storing credentials. API-key connections c
 - Tool schemas are not evidence of a working provider connection.
 - Provider actions return actual adapter/provider errors; simulated success is not permitted.
 - Connection listing never returns access or refresh tokens.
-- Local connection revocation does not necessarily revoke the upstream provider grant.
+- MCP connection revocation requires a one-time operator approval token. Local connection revocation does not necessarily revoke the upstream provider grant.
 - Interrupted background jobs are not automatically replayed; inspect provider state before retrying. The `retry_job` tool requires `confirm_external_state_checked: true`.
 - Live provider verification and each provider's current OAuth scopes/approval requirements remain necessary.
