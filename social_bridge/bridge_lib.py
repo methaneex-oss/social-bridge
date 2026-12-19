@@ -55,6 +55,15 @@ def _write_curl_headers(path, headers):
     Path(path).write_text("\\n".join(lines), encoding="utf-8")
 
 
+def _validate_provider_url(url):
+    parsed = urllib.parse.urlsplit(url)
+    if (
+        parsed.scheme != "https" or not parsed.hostname
+        or parsed.username or parsed.password or parsed.fragment
+    ):
+        raise ValueError("Provider HTTP requests require an absolute HTTPS URL without userinfo or fragment")
+
+
 def _safe_http_error(status, method, url):
     from urllib.parse import urlsplit
     parsed = urlsplit(url)
@@ -67,6 +76,7 @@ def http(method, url, data=None, headers=None, form=False, params=None):
     import subprocess
     import tempfile
 
+    _validate_provider_url(url)
     h = dict(headers or {})
     body = None
     if params:
@@ -83,6 +93,7 @@ def http(method, url, data=None, headers=None, form=False, params=None):
             body = json.dumps(data).encode()
             h.setdefault("Content-Type", "application/json")
 
+    _validate_provider_url(url)
     with tempfile.TemporaryDirectory() as td:
         header_config = os.path.join(td, "curl-headers.conf")
         body_path = os.path.join(td, "body")
@@ -93,7 +104,7 @@ def http(method, url, data=None, headers=None, form=False, params=None):
         except OSError:
             pass
         cmd = [
-            "curl", "-s", "--max-time", "180", "--config", header_config,
+            "curl", "--disable", "-s", "--max-time", "180", "--max-filesize", "10485760", "--config", header_config,
             "-X", method.upper(), "-D", response_headers_path,
             "-o", body_path, "-w", "%{http_code}",
         ]
@@ -144,7 +155,7 @@ def http_multipart(method, url, fields=None, files=None, headers=None):
         except OSError:
             pass
         cmd = [
-            "curl", "-s", "--max-time", "180", "--config", header_config,
+            "curl", "--disable", "-s", "--max-time", "180", "--max-filesize", "10485760", "--config", header_config,
             "-X", method.upper(), "-D", response_headers_path,
             "-o", body_path, "-w", "%{http_code}",
         ]
