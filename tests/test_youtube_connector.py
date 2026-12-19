@@ -87,7 +87,9 @@ class YouTubeConnectorTests(unittest.TestCase):
         with patch("social_bridge.platforms.youtube.http", return_value=(
             200, {}, json.dumps({"items": [{"snippet": {"title": "Channel"}}]}).encode(),
         )):
-            status = self.platform.bridge_status()\n            self.assertEqual(status["youtube_channel"], "Channel")\n            self.assertTrue(status["provider_verified"])
+            status = self.platform.bridge_status()
+            self.assertEqual(status["youtube_channel"], "Channel")
+            self.assertTrue(status["provider_verified"])
 
 
 if __name__ == "__main__":
