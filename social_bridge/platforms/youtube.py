@@ -148,12 +148,17 @@ class YouTubePlatform:
         path = Path(thumbnail_path).expanduser()
         if not path.exists():
             raise RuntimeError(f"Thumbnail not found: {path}")
+        content_type = mimetypes.guess_type(str(path))[0]
+        if content_type not in ("image/jpeg", "image/png"):
+            raise ValueError("YouTube thumbnails must be JPEG or PNG images")
+        if path.stat().st_size <= 0 or path.stat().st_size > 2 * 1024 * 1024:
+            raise ValueError("YouTube thumbnail size must be between 1 byte and 2 MiB")
         token = self._access_token()
         boundary = "bridge" + uuid.uuid4().hex
         data = path.read_bytes()
         safe_filename = path.name.replace("\\", "_").replace('"', "_").replace("\r", "_").replace("\n", "_")
         body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{safe_filename}\"\r\n"
-                f"Content-Type: {mimetypes.guess_type(str(path))[0] or 'image/jpeg'}\r\n\r\n").encode() + data \
+                f"Content-Type: {content_type}\r\n\r\n").encode() + data \
             + f"\r\n--{boundary}--\r\n".encode()
         url = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set?"
         url += urllib.parse.urlencode({"videoId": video_id})
