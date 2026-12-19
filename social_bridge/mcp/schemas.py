@@ -153,8 +153,11 @@ META_SCHEMAS = {
         "description": "Disable a connection inside Social Bridge and erase its locally stored credential. This does not guarantee revocation at the upstream provider.",
         "inputSchema": {
             "type": "object",
-            "properties": {"connection_id": {"type": "string"}},
-            "required": ["connection_id"],
+            "properties": {
+                "connection_id": {"type": "string"},
+                "approval_id": {"type": "string"},
+            },
+            "required": ["connection_id", "approval_id"],
             "additionalProperties": False,
         },
     },
