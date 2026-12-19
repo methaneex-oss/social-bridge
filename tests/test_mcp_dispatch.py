@@ -119,7 +119,11 @@ class MCPDispatchTests(unittest.TestCase):
 
     def test_jsonrpc_request_ids_are_preserved(self):
         for method, params in (
-            ("initialize", {"protocolVersion": "2024-11-05"}),
+            ("initialize", {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": {"name": "test-client", "version": "1.0"},
+            }),
             ("ping", {}),
             ("tools/list", {}),
         ):
@@ -134,9 +138,34 @@ class MCPDispatchTests(unittest.TestCase):
     def test_initialize_negotiates_supported_protocol_version(self):
         response = server.process_message({
             "jsonrpc": "2.0", "id": 2, "method": "initialize",
-            "params": {"protocolVersion": "unknown-version"},
+            "params": {
+                "protocolVersion": "unknown-version",
+                "capabilities": {},
+                "clientInfo": {"name": "test-client", "version": "1.0"},
+            },
         })
-        self.assertEqual(response["result"]["protocolVersion"], "2024-11-05")
+        self.assertEqual(response["result"]["protocolVersion"], "2025-11-25")
+
+    def test_initialize_rejects_missing_required_fields(self):
+        response = server.process_message({
+            "jsonrpc": "2.0", "id": 3, "method": "initialize",
+            "params": {"protocolVersion": "2025-11-25"},
+        })
+        self.assertEqual(response["error"]["code"], -32602)
+
+    def test_notification_with_id_is_rejected_as_invalid_request(self):
+        response = server.process_message({
+            "jsonrpc": "2.0", "id": 4,
+            "method": "notifications/initialized",
+        })
+        self.assertEqual(response["error"]["code"], -32600)
+
+    def test_tools_call_rejects_non_object_arguments_as_invalid_params(self):
+        response = server.process_message({
+            "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+            "params": {"name": "youtube_status", "arguments": []},
+        })
+        self.assertEqual(response["error"]["code"], -32602)
 
     def test_tools_list_paginates_and_rejects_bad_cursor(self):
         registry = IntegrationRegistry()
