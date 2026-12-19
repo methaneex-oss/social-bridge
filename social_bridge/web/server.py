@@ -316,8 +316,12 @@ def route_request(method: str, target: str, body: bytes = b""):
         except (ValueError, TypeError) as exc:
             return _json(400, {"error": "invalid_arguments", "message": str(exc)})
         except Exception as exc:
-            log.exception("REST tool execution failed: %s", name)
-            return _json(502, {"error": "execution_failed", "message": str(exc)})
+            log.error("REST tool execution failed: %s (%s)", name, type(exc).__name__)
+            return _json(502, {
+                "error": "execution_failed",
+                "message": "Provider execution failed; inspect local Social Bridge logs.",
+                "error_type": type(exc).__name__,
+            })
         return _json(200, {"tool": name, "result": result})
 
     if path.startswith("/api/"):
