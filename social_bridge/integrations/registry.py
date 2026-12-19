@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
+import re
 from datetime import datetime, timezone
 import logging
 import time
@@ -117,7 +118,11 @@ def validate_arguments(schema: Mapping[str, Any], value: dict[str, Any], path: s
             raise ValueError(f"{location}.{missing[0]} is required")
     if error.validator == "additionalProperties" and isinstance(error.instance, dict):
         allowed = set(error.schema.get("properties", {}))
-        extras = sorted(set(error.instance) - allowed)
+        patterns = tuple(error.schema.get("patternProperties", {}))
+        extras = sorted(
+            key for key in set(error.instance) - allowed
+            if not any(re.search(pattern, key) for pattern in patterns)
+        )
         if extras:
             raise ValueError(
                 f"{location} contains unsupported properties: {', '.join(extras)}"
