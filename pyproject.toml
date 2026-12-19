@@ -39,4 +39,4 @@ include = ["social_bridge*"]
 [project.urls]
 Homepage = "https://github.com/methaneex-oss/social-bridge"
 Documentation = "https://github.com/methaneex-oss/social-bridge#readme"
-Bug Tracker = "https://github.com/methaneex-oss/social-bridge/issues"
+"Bug Tracker" = "https://github.com/methaneex-oss/social-bridge/issues"
