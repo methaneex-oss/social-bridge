@@ -29,6 +29,39 @@ class CurlTransportSecurityTests(unittest.TestCase):
         self.assertNotIn(secret, " ".join(observed["command"]))
         self.assertIn(secret, observed["config"])
 
+    def test_signed_upload_urls_are_not_passed_in_process_arguments(self):
+        signed_url = "https://upload.example.test/session?upload_id=private-capability"
+        observed = {}
+        def fake_run(command, **kwargs):
+            observed["command"] = command
+            observed["config"] = Path(command[command.index("--config") + 1]).read_text()
+            return subprocess.CompletedProcess(command, 0, stdout="200", stderr="")
+        with patch("subprocess.run", side_effect=fake_run):
+            bridge_lib.http("PUT", signed_url, data=b"video")
+        self.assertNotIn("private-capability", " ".join(observed["command"]))
+        self.assertIn("private-capability", observed["config"])
+
+    def test_multipart_credentials_and_signed_urls_are_not_in_process_arguments(self):
+        signed_url = "https://upload.example.test/chunk?signature=private-signature"
+        observed = {}
+        def fake_run(command, **kwargs):
+            observed["command"] = command
+            observed["config"] = Path(command[command.index("--config") + 1]).read_text()
+            return subprocess.CompletedProcess(command, 0, stdout="204", stderr="")
+        with patch("subprocess.run", side_effect=fake_run):
+            bridge_lib.http_multipart(
+                "POST", signed_url,
+                fields={"segment_index": "0"},
+                files={"media": ("chunk.bin", b"payload", "application/octet-stream")},
+                headers={"Authorization": "Bearer multipart-secret"},
+            )
+        arguments = " ".join(observed["command"])
+        self.assertNotIn("private-signature", arguments)
+        self.assertNotIn("multipart-secret", arguments)
+        self.assertIn("private-signature", observed["config"])
+        self.assertIn("multipart-secret", observed["config"])
+        self.assertNotIn("segment_index=0", arguments)
+
     def test_plaintext_provider_urls_are_rejected_before_curl(self):
         with patch("subprocess.run") as run:
             with self.assertRaisesRegex(ValueError, "require an absolute HTTPS URL"):
