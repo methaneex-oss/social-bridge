@@ -29,6 +29,12 @@ class CurlTransportSecurityTests(unittest.TestCase):
         self.assertNotIn(secret, " ".join(observed["command"]))
         self.assertIn(secret, observed["config"])
 
+    def test_plaintext_provider_urls_are_rejected_before_curl(self):
+        with patch("subprocess.run") as run:
+            with self.assertRaisesRegex(ValueError, "require an absolute HTTPS URL"):
+                bridge_lib.http("GET", "http://api.example.test/resource")
+        run.assert_not_called()
+
     def test_provider_error_body_is_not_exposed_in_exception(self):
         secret = "response-body-private-token"
 
