@@ -47,6 +47,21 @@ class WebAPIContractTests(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(payload["error"], "invalid_arguments")
 
+    def test_execute_does_not_return_raw_provider_exception_details(self):
+        registry = SimpleNamespace(
+            execute=lambda *args, **kwargs: (_ for _ in ()).throw(
+                RuntimeError("provider echoed a private bearer token")
+            )
+        )
+        with patch("social_bridge.web.server.get_default_registry", return_value=registry):
+            status, _, payload = route_request(
+                "POST", "/api/v1/tools/sample_tool/execute",
+                json.dumps({"arguments": {}}).encode(),
+            )
+        self.assertEqual(status, 502)
+        self.assertNotIn("private bearer token", json.dumps(payload))
+        self.assertEqual(payload["error"], "execution_failed")
+
     def test_execute_rejects_invalid_json(self):
         status, _, payload = route_request(
             "POST", "/api/v1/tools/youtube_upload/execute", b"{broken",
