@@ -72,6 +72,18 @@ class ConnectionTokenLookupTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             meta_info(connection.id)
 
+    def test_youtube_legacy_plaintext_token_file_is_not_used(self):
+        from social_bridge.bridge_lib import google_access_token
+        with patch("social_bridge.bridge_lib.load_json", side_effect=AssertionError("legacy token file accessed")):
+            with self.assertRaisesRegex(RuntimeError, "encrypted connection store"):
+                google_access_token()
+
+    def test_instagram_legacy_plaintext_token_file_is_not_used(self):
+        from social_bridge.bridge_lib import meta_info
+        with patch("social_bridge.bridge_lib.load_json", side_effect=AssertionError("legacy token file accessed")):
+            with self.assertRaisesRegex(RuntimeError, "encrypted connection store"):
+                meta_info()
+
     def test_no_connection_returns_none_for_legacy_migration_path(self):
         self.assertIsNone(connection_token_data("tiktok"))
 
