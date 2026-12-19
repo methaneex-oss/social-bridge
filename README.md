@@ -32,7 +32,7 @@ The project is being restructured around one provider-neutral integration regist
 | Connection storage | SQLite metadata, Fernet OAuth/API-key credentials, generic OAuth PKCE, explicit account selection for YouTube/TikTok/X/Instagram publishing | Simulated OAuth/token tests pass; real provider OAuth and Meta OAuth/Page discovery pending |
 | Background jobs | Encrypted SQLite queue, leases, worker, interrupted state, explicit retry confirmation | CI queue/worker/recovery tests pass; production supervision/idempotency pending |
 | Scope authorization | Per-tool granted-scope checks and connector ownership validation | CI contract tests pass; real provider grants and tenant isolation pending |
-| Security | Encrypted credentials/jobs, hashed scoped API keys, per-tool scope checks, one-time write approvals, redacted execution audit, HTTPS remote SDK, loopback-default REST | 191-test CI matrix passes; independent security review pending; atomic master-key rotation is available; legacy plaintext token fallback removed |
+| Security | Encrypted credentials/jobs, hashed scoped API keys, per-tool scope checks, one-time write approvals, redacted execution audit with API-key caller attribution, HTTPS remote SDK, loopback-default REST | 191-test CI matrix passes; independent security review pending; atomic master-key rotation is available; legacy plaintext token fallback removed |
 | Web application | Not in this backend milestone | Intentionally deferred |
 
 ## Installation
