@@ -21,13 +21,13 @@ Configure this command in Claude Code, Codex, or another MCP-compatible client. 
 | `refresh_connection` | Refresh an OAuth connection |
 | `list_connections` | List connection metadata without credential values |
 | `list_execution_events` | Inspect redacted tool execution history |
-| `revoke_connection` | Revoke a connection locally |
+| `revoke_connection` | Revoke a connection locally; requires a one-time operator `approval_id` |
 | `enqueue_tool` | Queue a validated tool for background execution |
 | `list_jobs` | List job metadata |
 | `get_job` | Inspect job metadata |
 | `retry_job` | Manually retry a failed/interrupted job |
 
-Provider-specific tools are generated from connector manifests. The current experimental catalog includes YouTube, Instagram, TikTok, X, and read-only GitHub operations. Social publishing and other write tools declare their risk and require a one-time `approval_id` bound to the exact tool arguments. An operator creates that token with `social-bridge approvals create ... --confirm`; approval creation is intentionally not exposed as an agent-callable MCP tool. A failed/interrupted write job needs a fresh approval token when retried. YouTube, TikTok, and X tools accept an optional `connection_id` argument so an agent can select one linked account without relying on process-wide account selection. Instagram supports an encrypted manually supplied Meta Page Access Token and explicit `connection_id`; automated Meta OAuth/Page discovery is not implemented.
+Provider-specific tools are generated from connector manifests. The current experimental catalog includes YouTube, Instagram, TikTok, X, and read-only GitHub operations. Social publishing and other write tools declare their risk and require a one-time `approval_id` bound to the exact tool arguments. An operator creates that token with `social-bridge approvals create ... --confirm`; approval creation is intentionally not exposed as an agent-callable MCP tool. Connection revocation is also destructive: approve it with `social-bridge approvals create revoke_connection --arguments-json '{"connection_id":"..."}' --confirm` before the agent calls `revoke_connection` with the returned token. A failed/interrupted write job needs a fresh approval token when retried. YouTube, TikTok, and X tools accept an optional `connection_id` argument so an agent can select one linked account without relying on process-wide account selection. Instagram supports an encrypted manually supplied Meta Page Access Token and explicit `connection_id`; automated Meta OAuth/Page discovery is not implemented.
 
 ## Authentication
 
