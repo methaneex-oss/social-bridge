@@ -148,6 +148,26 @@ class ToolSchemaValidationTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 registry.execute("sample_scoped", {"connection_id": connection.id})
 
+    def test_execution_audit_records_caller_identity(self):
+        events = []
+        class AuditStore:
+            def begin(self, **kwargs):
+                events.append(kwargs)
+                return "event-1"
+            def finish(self, *args, **kwargs):
+                pass
+        registry = IntegrationRegistry(audit_store=AuditStore())
+        registry.register(ConnectorManifest(
+            "sample", "Sample", "Audit test",
+            tools=(ToolDefinition(
+                "sample_read", "Read",
+                {"type": "object", "properties": {}, "additionalProperties": False},
+                lambda arguments: {"ok": True},
+            ),),
+        ))
+        registry.execute("sample_read", {}, actor_id="api-key:abc123")
+        self.assertEqual(events[0]["actor_id"], "api-key:abc123")
+
     def test_status_adapter_calls_provider_method_without_assumed_arguments(self):
         calls = []
         class Provider:
