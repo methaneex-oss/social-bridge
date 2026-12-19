@@ -162,9 +162,7 @@ class OAuth2Client:
     def _http_get_json(url: str, headers: dict[str, str]) -> dict:
         request = urllib.request.Request(url, headers=headers, method="GET")
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                if urllib.parse.urlsplit(response.geturl()).scheme != "https":
-                    raise RuntimeError("OAuth account-info endpoint redirected to a non-HTTPS URL")
+            with _NO_REDIRECT_OPENER.open(request, timeout=30) as response:
                 payload = response.read()
         except urllib.error.HTTPError as exc:
             exc.close()
