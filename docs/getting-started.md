@@ -60,7 +60,7 @@ The account ID can be supplied manually, or discovered automatically when the co
 social-bridge auth refresh youtube CONNECTION_ID
 ```
 
-YouTube, TikTok, and X token lookup reads encrypted OAuth connection credentials. Instagram publishing supports an encrypted manually supplied Meta Page Access Token and explicit `connection_id`; automated Meta OAuth consent, Page/Instagram account discovery, and token refresh remain incomplete.
+YouTube, TikTok, and X token lookup reads encrypted OAuth connection credentials. Instagram publishing supports an encrypted manually supplied Meta Page Access Token and explicit `connection_id`; automated Meta OAuth consent, Page/Instagram account discovery, and token refresh remain incomplete. Legacy plaintext token files are not loaded. Reconnect existing accounts using the new OAuth/connection flow before removing old files.
 
 ## Add an API-key connection
 
@@ -100,7 +100,7 @@ For Claude Code, configure the command as an MCP stdio server using Claude Code'
 social-bridge-web
 ```
 
-The service listens on `127.0.0.1:8787` and exposes connector/tool discovery, execution, connection metadata, and job endpoints. Remote binding requires scoped API keys and a declared TLS-terminating reverse proxy; see [the REST API reference](api.md).
+The service listens on `127.0.0.1:8787` and exposes connector/tool discovery, execution, connection metadata, and job endpoints. Remote binding requires `SOCIAL_BRIDGE_ALLOW_REMOTE=true`, a declared TLS-terminating reverse proxy, and at least one active scoped API key. When the reverse proxy connects to a loopback listener, bearer-key authentication is still enforced. This is a single-operator deployment, not multi-tenant isolation; do not issue keys to mutually untrusted users. See [the REST API reference](api.md).
 
 ## Background worker
 
@@ -117,8 +117,8 @@ Run a persistent worker with `social-bridge worker run`.
 ## Current limitations
 
 - Connector catalogue currently contains experimental YouTube, Instagram, TikTok, and X adapters plus a read-only GitHub connector using API-key authentication.
-- Instagram OAuth/account discovery is not migrated to the generic connection store.
+- Instagram automated OAuth/Page discovery is not implemented; encrypted manual Page-token connections are supported.
 - Provider-side token revocation is connector-specific and not yet implemented generically.
-- Remote REST multi-tenancy, rate limiting, and production hardening remain incomplete.
+- Remote REST is single-operator only. Multi-tenant isolation, rate limiting, audit retention, and production hardening remain incomplete.
 - Real provider-backed verification is still required for each connector operation.
 - The web frontend is intentionally deferred until the backend contracts and real provider operations are verified.
