@@ -19,7 +19,7 @@ class YouTubeConnectorTests(unittest.TestCase):
         def fake_http(method, url, data=None, headers=None, **kwargs):
             calls.append((method, url, data, dict(headers or {})))
             if method == "POST":
-                return 200, {"Location": "https://upload.example/session"}, b""
+                return 200, {"Location": "https://www.googleapis.com/upload/session"}, b""
             if len([item for item in calls if item[0] == "PUT"]) == 1:
                 return 308, {"Range": "bytes=0-4"}, b""
             return 201, {}, json.dumps({
