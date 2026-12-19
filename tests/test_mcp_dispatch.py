@@ -120,7 +120,7 @@ class MCPDispatchTests(unittest.TestCase):
                 "name": "youtube_status", "arguments": {},
             })
         self.assertEqual(result, {"ok": True})
-        execute.assert_called_once_with("youtube_status", {})
+        execute.assert_called_once_with("youtube_status", {}, actor_id="mcp")
 
     def test_unknown_tool_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unknown tool"):
