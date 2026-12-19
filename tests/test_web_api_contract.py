@@ -111,8 +111,23 @@ class WebAPIContractTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(response["connections"][0]["id"], connection.id)
                 self.assertNotIn("credential", json.dumps(response))
+                status, _, rejected = route_request(
+                    "POST", f"/api/v1/connections/{connection.id}/revoke",
+                )
+                self.assertEqual(status, 400)
+                self.assertEqual(rejected["error"], "approval_required")
+                status, _, approval = route_request(
+                    "POST", "/api/v1/approvals",
+                    json.dumps({
+                        "tool_name": "revoke_connection",
+                        "arguments": {"connection_id": connection.id},
+                        "confirm": True,
+                    }).encode(),
+                )
+                self.assertEqual(status, 201)
                 status, _, revoked = route_request(
                     "POST", f"/api/v1/connections/{connection.id}/revoke",
+                    json.dumps({"approval_id": approval["approval_id"]}).encode(),
                 )
                 self.assertEqual(status, 200)
                 self.assertEqual(revoked["status"], "locally_revoked")
