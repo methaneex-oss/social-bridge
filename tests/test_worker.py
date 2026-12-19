@@ -86,7 +86,8 @@ class WorkerTests(unittest.TestCase):
             self.assertTrue(worker.run_once())
         result = self.queue.get(job.id)
         self.assertEqual(result.status, "failed")
-        self.assertIn("provider execution failed", result.error)\n        self.assertNotIn("provider unavailable", result.error)
+        self.assertIn("provider execution failed", result.error)
+        self.assertNotIn("provider unavailable", result.error)
         self.assertFalse(worker.run_once())
 
 
