@@ -119,8 +119,8 @@ The REST API exposes connector/tool discovery, tool execution, operator approval
 ## Current known gaps
 
 1. Provider-specific OAuth config, identity endpoint, JSON paths, and callback setup must be validated against each provider's current policies.
-2. Instagram requires Meta Page and Instagram account discovery/token exchange and is not yet migrated to encrypted connection credentials or explicit connection selection.
-3. YouTube, TikTok, and X now accept explicit connection IDs and configurable identity endpoints/JSON paths; live validation of those endpoints/scopes and operation-specific scope enforcement remain incomplete. Instagram remains unconverted.
+2. Instagram publishing supports encrypted manually supplied Meta Page Access Token credentials and explicit connection selection. Automated Meta OAuth consent, Page/Instagram discovery, token refresh, and provider-side revocation remain incomplete.
+3. YouTube, TikTok, and X accept explicit connection IDs and configurable identity endpoints/JSON paths; live validation of those endpoints/scopes remains incomplete. Instagram accepts an explicit connection ID with a manually supplied encrypted Page token; automated Meta OAuth/Page discovery remains incomplete.
 4. Provider-side token revocation is not implemented generically.
 5. Remote REST supports hashed scoped API keys behind a declared TLS-terminating reverse proxy; multi-tenant isolation, rate limiting, and production deployment hardening remain incomplete.
 6. The Python SDK provides an in-process client and a dependency-light HTTP client. Both expose discovery, execution, jobs, connection lifecycle, and redacted audit listing over the shared backend contracts.
