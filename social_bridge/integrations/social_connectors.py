@@ -17,8 +17,8 @@ from social_bridge.integrations.registry import (
 def _status(platform_class, supports_connection_id: bool = True):
     def run(args: dict[str, Any]):
         if supports_connection_id:
-            return platform_class(connection_id=args.get("connection_id")).bridge_status({})
-        return platform_class().bridge_status({})
+            return platform_class(connection_id=args.get("connection_id")).bridge_status()
+        return platform_class().bridge_status()
     return run
 
 
