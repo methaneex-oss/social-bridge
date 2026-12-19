@@ -8,6 +8,8 @@ import logging
 import time
 from typing import Any, Callable, Mapping
 
+from jsonschema import Draft202012Validator, SchemaError
+
 
 Executor = Callable[[dict[str, Any]], Any]
 log = logging.getLogger(__name__)
@@ -85,45 +87,51 @@ class ConnectorManifest:
 
 
 def validate_arguments(schema: Mapping[str, Any], value: dict[str, Any], path: str = "arguments") -> None:
-    """Validate the JSON Schema subset used by registered connector tools."""
-    if schema.get("type") != "object":
-        raise ValueError("Tool input schema must declare type=object")
-    required = schema.get("required", [])
-    properties = schema.get("properties", {})
-    for key in required:
-        if key not in value:
-            raise ValueError(f"{path}.{key} is required")
-    if schema.get("additionalProperties") is False:
-        extras = set(value) - set(properties)
+    """Validate arguments against JSON Schema Draft 2020-12."""
+    if not isinstance(value, dict):
+        raise TypeError(f"{path} must be an object")
+    try:
+        Draft202012Validator.check_schema(schema)
+    except SchemaError as exc:
+        raise ValueError(f"Invalid JSON Schema: {exc.message}") from exc
+
+    validator = Draft202012Validator(schema)
+    errors = sorted(
+        validator.iter_errors(value),
+        key=lambda error: (
+            tuple(str(part) for part in error.absolute_path),
+            str(error.validator),
+        ),
+    )
+    if not errors:
+        return
+
+    error = errors[0]
+    location = path
+    if error.absolute_path:
+        location += "." + ".".join(str(part) for part in error.absolute_path)
+
+    if error.validator == "required" and isinstance(error.instance, dict):
+        missing = sorted(set(error.validator_value) - set(error.instance))
+        if missing:
+            raise ValueError(f"{location}.{missing[0]} is required")
+    if error.validator == "additionalProperties" and isinstance(error.instance, dict):
+        allowed = set(error.schema.get("properties", {}))
+        extras = sorted(set(error.instance) - allowed)
         if extras:
-            raise ValueError(f"{path} contains unsupported properties: {', '.join(sorted(extras))}")
-    type_map = {
-        "string": str,
-        "integer": int,
-        "number": (int, float),
-        "boolean": bool,
-        "object": dict,
-        "array": list,
-    }
-    for key, item in value.items():
-        definition = properties.get(key)
-        if definition is None:
-            continue
-        expected = definition.get("type")
-        if expected in type_map:
-            accepted = type_map[expected]
-            if expected == "integer" and isinstance(item, bool):
-                raise ValueError(f"{path}.{key} must be an integer")
-            if expected == "number" and isinstance(item, bool):
-                raise ValueError(f"{path}.{key} must be a number")
-            if not isinstance(item, accepted):
-                raise ValueError(f"{path}.{key} must be {expected}")
-        if "enum" in definition and item not in definition["enum"]:
-            raise ValueError(f"{path}.{key} must be one of: {', '.join(map(str, definition['enum']))}")
-        if expected == "array" and "items" in definition:
-            item_type = definition["items"].get("type")
-            if item_type == "string" and any(not isinstance(entry, str) for entry in item):
-                raise ValueError(f"{path}.{key} must contain only strings")
+            raise ValueError(
+                f"{location} contains unsupported properties: {', '.join(extras)}"
+            )
+    if error.validator == "type":
+        expected = error.validator_value
+        if isinstance(expected, list):
+            expected = " or ".join(expected)
+        raise ValueError(f"{location} must be {expected}")
+    if error.validator == "enum":
+        raise ValueError(
+            f"{location} must be one of: {', '.join(map(str, error.validator_value))}"
+        )
+    raise ValueError(f"{location}: {error.message}")
 
 
 class IntegrationRegistry:
@@ -191,10 +199,16 @@ class IntegrationRegistry:
         if collisions:
             raise ValueError("Tool names already registered: " + ", ".join(collisions))
         for tool in manifest.tools:
-            if not tool.name.strip():
-                raise ValueError("Tool name must be non-empty")
+            if not tool.name or tool.name.strip() != tool.name:
+                raise ValueError("Tool name must be a non-empty normalized string")
             if not isinstance(tool.input_schema, Mapping):
                 raise TypeError(f"Input schema for {tool.name} must be a mapping")
+            try:
+                Draft202012Validator.check_schema(tool.input_schema)
+            except SchemaError as exc:
+                raise ValueError(
+                    f"Invalid JSON Schema for tool {tool.name}: {exc.message}"
+                ) from exc
         self._connectors[manifest.key] = manifest
         for tool in manifest.tools:
             self._tools[tool.name] = (manifest.key, tool)
