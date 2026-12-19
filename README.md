@@ -247,7 +247,7 @@ The web frontend is deliberately deferred until these backend gates are met.
 
 ## Contributing
 
-Contributions are welcome. Connector implementations must provide a manifest, explicit auth requirements, typed tool schemas, safe execution behavior, tests, and documentation. Never advertise an operation as supported solely because a schema or UI control exists.
+Contributions are welcome. Connector implementations must provide a manifest, explicit auth requirements, JSON Schema Draft 2020-12 tool contracts, safe execution behavior, tests, and documentation. See [Building a connector](docs/connectors/BUILDING_CONNECTORS.md). Never advertise an operation as supported solely because a schema or UI control exists.
 
 ## License
 
