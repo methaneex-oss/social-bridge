@@ -27,10 +27,8 @@ class XPlatform:
             raise RuntimeError("X access token is missing; complete OAuth authorization.")
 
     def _load_token(self) -> str:
-        from social_bridge.bridge_lib import connection_token_data, load_json
+        from social_bridge.bridge_lib import connection_token_data
         token = connection_token_data("x", connection_id=self.connection_id)
-        if token is None and self.connection_id is None:
-            token = load_json("x_token.json")
         return token.get("access_token", "") if token else ""
 
     def _api_request(
