@@ -13,7 +13,7 @@ Social Bridge exposes a local REST API over the shared integration registry. It 
 
 - `POST /api/v1/tools/{tool_name}/execute`
 - Request body: `{"arguments": {...}}`
-- The shared registry validates arguments and invokes the registered executor.
+- The shared registry validates arguments against each tool's JSON Schema Draft 2020-12 contract and invokes the registered executor.
 - Provider failures return an error response; the API does not fabricate successful publishing IDs.
 
 ## Connections
