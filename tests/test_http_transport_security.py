@@ -72,7 +72,9 @@ class CurlTransportSecurityTests(unittest.TestCase):
         secret = "response-body-private-token"
 
         def fake_run(command, **kwargs):
-            output_path = command[command.index("-o") + 1]
+            config_path = command[command.index("--config") + 1]
+            config = Path(config_path).read_text()
+            output_path = config.split('output = "', 1)[1].split('"', 1)[0]
             Path(output_path).write_text(secret)
             return subprocess.CompletedProcess(command, 0, stdout="403", stderr="")
 
