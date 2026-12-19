@@ -40,7 +40,9 @@ class Worker:
         )
         heartbeat.start()
         try:
-            result = get_default_registry().execute(job.tool_name, job.arguments)
+            result = get_default_registry().execute(
+                job.tool_name, job.arguments, actor_id=f"worker:{self.worker_id}",
+            )
             self.queue.complete(job.id, self.worker_id, result)
             log.info("Job %s completed", job.id)
         except Exception as exc:
