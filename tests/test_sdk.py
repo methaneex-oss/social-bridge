@@ -41,6 +41,18 @@ class SDKTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must not contain credentials"):
             RemoteSocialBridgeClient("https://user:pass@api.example.com")
 
+    def test_remote_sdk_does_not_follow_authenticated_redirects(self):
+        import urllib.error
+        from unittest.mock import patch
+        client = RemoteSocialBridgeClient("https://api.example.com", api_key="sensitive-key")
+        redirect = urllib.error.HTTPError(
+            "https://api.example.com/api/v1/connectors", 302, "Found", {}, None,
+        )
+        with patch("social_bridge.sdk.http_client._NO_REDIRECT_OPENER.open", side_effect=redirect) as opener:
+            with self.assertRaises(Exception):
+                client.connectors()
+        opener.assert_called_once()
+
     def test_discover_and_execute(self):
         self.assertEqual(self.client.connectors()[0]["key"], "sample")
         self.assertEqual(self.client.search_tools("echo")[0]["name"], "sample_echo")
