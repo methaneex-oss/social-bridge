@@ -309,8 +309,11 @@ class InstagramPlatform:
             f"{comment_id}/replies",
             data={"message": message},
         )
+        reply_id = response.get("id")
+        if not reply_id:
+            raise InstagramError("Instagram did not confirm comment reply creation")
         return {
-            "reply_id": response.get("id"),
+            "reply_id": reply_id,
             "comment_id": comment_id,
             "status": "sent",
         }
@@ -335,8 +338,11 @@ class InstagramPlatform:
                 "message": {"text": message},
             },
         )
+        message_id = response.get("message_id")
+        if not message_id:
+            raise InstagramError("Instagram did not confirm direct-message creation")
         return {
-            "message_id": response.get("message_id"),
+            "message_id": message_id,
             "recipient_id": recipient_id,
             "status": "sent",
         }
