@@ -11,7 +11,7 @@ MCP stdio ─┐
 CLI ───────┤
 REST API ──┼──> IntegrationRegistry ──> ConnectorManifest / ToolDefinition
 Python SDK ┤              │
-Worker ────┘              ├── JSON-schema-subset argument validation
+Worker ────┘              ├── JSON Schema Draft 2020-12 argument validation
                           ├── provider executor
                           └── provider error/result
                                  │
@@ -61,7 +61,7 @@ The connection store supports both generic encrypted API-key credentials and OAu
 
 The CLI exposes `connections add-api-key`, `auth begin`, `auth complete`, and `auth refresh`. If provider identity discovery is configured, the OAuth client fetches the authenticated profile and extracts the account ID/display label using configured JSON paths. Otherwise, the operator supplies the account ID during completion. The identity endpoint is connector-specific; generic OAuth does not define a provider-independent profile endpoint.
 
-YouTube, TikTok, and X provider tools accept an optional `connection_id` argument, allowing MCP, CLI, REST, SDK, and queued jobs to select one specific linked account. If omitted, a single active account is selected automatically; when multiple accounts exist, the operator can use `SOCIAL_BRIDGE_<CONNECTOR>_ACCOUNT_ID` as a process-level default. Explicit `connection_id` takes precedence. Legacy plaintext token-file fallback remains temporarily for migration compatibility and emits a warning. Instagram can now use an encrypted manually supplied Meta Page Access Token connection with an explicit Instagram professional account ID. Automated Meta OAuth, Page/Instagram account discovery, token exchange/refresh, and provider-side revocation remain provider-specific work. The generic OAuth client alone is not enough to complete that flow.
+YouTube, TikTok, X, and Instagram provider tools accept an explicit `connection_id` argument, allowing MCP, CLI, REST, SDK, and queued jobs to select one specific linked account. If omitted, a single active account is selected automatically; when multiple accounts exist, the operator can use `SOCIAL_BRIDGE_<CONNECTOR>_ACCOUNT_ID` as a process-level default. Explicit `connection_id` takes precedence. Legacy plaintext token-file fallback remains temporarily for migration compatibility and emits a warning. Instagram can now use an encrypted manually supplied Meta Page Access Token connection with an explicit Instagram professional account ID. Automated Meta OAuth, Page/Instagram account discovery, token exchange/refresh, and provider-side revocation remain provider-specific work. The generic OAuth client alone is not enough to complete that flow.
 
 The TikTok adapter now uses the official Content Posting API v2 sequence: creator-info query, user-confirmed direct-post initialization, chunked file transfer, and publish-status polling. A pending or failed status is not reported as published. The X adapter uses API v2 media initialize/append/finalize/status and returns a real post ID without inventing a public URL. YouTube resumable uploads now use HTTP status codes and acknowledged byte ranges rather than a nonexistent response header. These source-level corrections still require provider-backed verification against approved developer apps and real accounts.
 
