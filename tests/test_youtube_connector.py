@@ -65,11 +65,29 @@ class YouTubeConnectorTests(unittest.TestCase):
         self.assertEqual(result["videos"][0]["video_id"], "video-1")
         self.assertIn("part=snippet%2CcontentDetails", request.call_args_list[1].args[1])
 
+    def test_thumbnail_requires_provider_confirmation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "thumbnail.jpg"
+            path.write_bytes(b"image")
+            with patch("social_bridge.platforms.youtube.http", return_value=(200, {}, b"{}")):
+                with self.assertRaisesRegex(YouTubeError, "did not confirm thumbnail"):
+                    self.platform.set_thumbnail("video-1", str(path))
+
+    def test_thumbnail_returns_confirmed_provider_items(self):
+        payload = json.dumps({"items": [{"videoId": "video-1"}]}).encode()
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "thumbnail.jpg"
+            path.write_bytes(b"image")
+            with patch("social_bridge.platforms.youtube.http", return_value=(200, {}, payload)):
+                result = self.platform.set_thumbnail("video-1", str(path))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["response"]["items"][0]["videoId"], "video-1")
+
     def test_bridge_status_requires_a_real_channel_response(self):
         with patch("social_bridge.platforms.youtube.http", return_value=(
             200, {}, json.dumps({"items": [{"snippet": {"title": "Channel"}}]}).encode(),
         )):
-            self.assertEqual(self.platform.bridge_status()["youtube_channel"], "Channel")
+            status = self.platform.bridge_status()\n            self.assertEqual(status["youtube_channel"], "Channel")\n            self.assertTrue(status["provider_verified"])
 
 
 if __name__ == "__main__":
