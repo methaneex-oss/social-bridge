@@ -55,7 +55,7 @@ def rotate_master_key(
         for table, columns in _ENCRYPTED_COLUMNS.items():
             if table not in existing_tables:
                 continue
-            changed = 0
+            changed_rows = set()
             for column in columns:
                 rows = db.execute(
                     f"SELECT rowid, {column} FROM {table} WHERE {column} IS NOT NULL"
@@ -76,8 +76,8 @@ def rotate_master_key(
                         f"UPDATE {table} SET {column}=? WHERE rowid=?",
                         (encrypted, row_id),
                     )
-                    changed += 1
-            counts[table] = changed
+                    changed_rows.add(row_id)
+            counts[table] = len(changed_rows)
         db.commit()
     except Exception:
         if db.in_transaction:
