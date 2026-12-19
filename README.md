@@ -25,7 +25,7 @@ The project is being restructured around one provider-neutral integration regist
 |---|---|---|
 | Connector registry | Provider-neutral manifest, validation, trusted entry-point plugins | 152 CI tests pass on Python 3.10–3.13; independent plugin review pending |
 | Tool discovery | Search connectors/tools and retrieve schemas | CI contract tests pass; third-party connector proof pending |
-| Argument validation | Required fields, types, enums, array items, unknown-property rejection | CI contract tests pass; full JSON Schema is not supported |
+| Argument validation | JSON Schema Draft 2020-12 validation, including nested objects, arrays, constraints, enums, and unknown-property rules | CI contract tests pass; format-specific provider semantics still require connector tests |
 | MCP | JSON-RPC stdio adapter, discovery/execution/connection/job/audit meta-tools; write tools require approval tokens | CI protocol tests pass; real Claude Code/Codex client test pending |
 | CLI | Connector/tool discovery, direct tool call, OAuth, connections, approvals, jobs, audit, worker, MCP and REST commands | CI parser/handler tests pass; full clean-machine smoke test pending |
 | REST | Shared registry, OAuth, connections, approvals, jobs, execution audit, scoped remote API keys | CI route/server/security tests pass; production deployment review pending |
