@@ -7,6 +7,7 @@ from social_bridge.approvals import ApprovalStore
 from social_bridge.connections import ConnectionStore
 from social_bridge.security.secrets import SecretCipher
 
+from social_bridge.integrations.social_connectors import _status
 from social_bridge.integrations.registry import (
     ConnectorManifest, IntegrationRegistry, ToolDefinition,
 )
