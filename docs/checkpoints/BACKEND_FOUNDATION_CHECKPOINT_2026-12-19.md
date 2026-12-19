@@ -30,12 +30,13 @@ Social Bridge is being rebuilt as a free, open-source, provider-neutral integrat
 
 ## Verification evidence
 
-GitHub Actions workflow: **Backend CI**, run 617, commit `65acda4c1bea4d1c762682ef50cc00b520e5653d`.
+GitHub Actions workflow: **Backend CI**, run 822, commit `986602831a58ad3636c3d12bbdc565f94beda1dd` ([run details](https://github.com/methaneex-oss/social-bridge/actions/runs/50540398645)).
 
-- Python 3.10: 152 tests passed.
-- Python 3.11: 152 tests passed.
-- Python 3.12: 152 tests passed.
-- Python 3.13: 152 tests passed.
+- Python 3.10: 191 tests passed.
+- Python 3.11: 191 tests passed.
+- Python 3.12: 191 tests passed.
+- Python 3.13: 191 tests passed.
+- Python 3.14: 191 tests passed.
 - Package installation and `compileall` completed successfully in each matrix job.
 
 These are automated CI tests using deterministic mocks/contracts. They do not establish that a live provider approved the app, granted the required scopes, or accepted a real account operation.
