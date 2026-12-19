@@ -121,7 +121,7 @@ def _meta_tool(name: str, arguments: dict) -> dict:
         _, tool = registry.tool(requested_name)
         return tool.public_schema()
     if name == "execute_tool":
-        return registry.execute(arguments["name"], arguments["arguments"])
+        return registry.execute(arguments["name"], arguments["arguments"], actor_id="mcp")
     if name == "enqueue_tool":
         registry.authorize(arguments["name"], arguments["arguments"])
         job = JobQueue().enqueue(
@@ -212,7 +212,7 @@ def dispatch_tool(name: str, arguments: dict | None = None) -> dict:
         return _meta_tool(name, args)
     registry = get_default_registry()
     try:
-        return registry.execute(name, args)
+        return registry.execute(name, args, actor_id="mcp")
     except KeyError as exc:
         raise ValueError(f"Unknown tool: {name}") from exc
 
