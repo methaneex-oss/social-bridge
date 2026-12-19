@@ -31,8 +31,21 @@ def handle_initialize(params: dict | None, msg_id: Any = None) -> dict:
         params = {}
     if not isinstance(params, dict):
         return make_error(msg_id, -32602, "initialize params must be an object")
-    requested = params.get("protocolVersion", "2024-11-05")
-    negotiated = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[-1]
+    requested = params.get("protocolVersion")
+    capabilities = params.get("capabilities")
+    client_info = params.get("clientInfo")
+    if (
+        not isinstance(requested, str) or not requested
+        or not isinstance(capabilities, dict)
+        or not isinstance(client_info, dict)
+        or not isinstance(client_info.get("name"), str) or not client_info["name"].strip()
+        or not isinstance(client_info.get("version"), str) or not client_info["version"].strip()
+    ):
+        return make_error(
+            msg_id, -32602,
+            "initialize requires protocolVersion, capabilities object, and clientInfo name/version.",
+        )
+    negotiated = requested if requested in SUPPORTED_PROTOCOL_VERSIONS else SUPPORTED_PROTOCOL_VERSIONS[0]
     return make_result(msg_id, {
         "protocolVersion": negotiated,
         "capabilities": {"tools": {"listChanged": False}},
@@ -203,12 +216,9 @@ def handle_tools_call(msg: dict) -> dict:
     if not isinstance(params, dict):
         return make_error(msg_id, -32602, "tools/call params must be an object")
     name = params.get("name")
-    arguments = params.get("arguments") or {}
-    if not isinstance(name, str) or not isinstance(arguments, dict):
-        return make_result(msg_id, {
-            "isError": True,
-            "content": [{"type": "text", "text": "Invalid tools/call parameters"}],
-        })
+    arguments = params.get("arguments", {})
+    if not isinstance(name, str) or not name or not isinstance(arguments, dict):
+        return make_error(msg_id, -32602, "tools/call requires a tool name and an arguments object")
     try:
         result = dispatch_tool(name, arguments)
         return make_result(msg_id, {
@@ -235,6 +245,8 @@ def process_message(msg: dict) -> dict | None:
     if not isinstance(method, str) or not method:
         return None if is_notification else make_error(msg_id, -32600, "Invalid Request: method must be a non-empty string")
     if method and method.startswith("notifications/"):
+        if not is_notification:
+            return make_error(msg_id, -32600, "Notifications must not include an id")
         return None
     if method == "initialize":
         response = handle_initialize(msg.get("params"), msg_id)
