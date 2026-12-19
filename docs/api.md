@@ -23,12 +23,12 @@ Social Bridge exposes a local REST API over the shared integration registry. It 
 - `POST /api/v1/auth/refresh` — body contains `connector` and `connection_id`.
 - `GET /api/v1/connections` — metadata only; credential values are never returned.
 - `POST /api/v1/connections` — create an encrypted API-key connection; body contains `connector`, `account_id`, `api_key`, and optional `account_label`/`scopes`. Never send this request over unencrypted remote HTTP.
-- `POST /api/v1/connections/{connection_id}/revoke` — local revocation only; upstream provider grants may remain active.
+- `POST /api/v1/connections/{connection_id}/revoke` — local revocation only; body must contain an operator-issued `approval_id`; upstream provider grants may remain active.
 
 OAuth configuration is supplied through `SOCIAL_BRIDGE_<CONNECTOR>_OAUTH_*` environment variables. A Fernet master key must be configured before OAuth state or tokens can be stored.
 
 ## Execution approvals
-- `POST /api/v1/approvals` — create a one-time, argument-bound approval token for a write tool. Body: `{"tool_name":"youtube_upload","arguments":{...},"confirm":true,"ttl_seconds":300}`. Remote calls require an `admin` API-key scope. The token is returned once and expires; use it as `approval_id` in the exact tool arguments.
+- `POST /api/v1/approvals` — create a one-time, argument-bound approval token for a write tool or connection revocation. For a write tool, body: `{"tool_name":"youtube_upload","arguments":{...},"confirm":true,"ttl_seconds":300}`. For revocation, use `{"tool_name":"revoke_connection","arguments":{"connection_id":"..."},"confirm":true}`. Remote calls require an `admin` API-key scope. The token is returned once and expires; use it only for the exact approved operation.
 
 ## Execution audit
 - `GET /api/v1/audit` — list redacted execution metadata; optional `connector`, `tool_name`, `status`, and `limit` filters. Raw arguments, results, and credential values are not stored in audit events.
