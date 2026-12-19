@@ -159,14 +159,21 @@ class YouTubePlatform:
         url += urllib.parse.urlencode({"videoId": video_id})
         _, _, body = http("POST", url, data=body, headers={"Authorization": f"Bearer {token}",
                                                            "Content-Type": f"multipart/form-data; boundary={boundary}"})
-        return {"ok": True, "response": json.loads(body)}
+        response = json.loads(body)
+        if not isinstance(response, dict) or not response.get("items"):
+            raise YouTubeError("YouTube did not confirm thumbnail update")
+        return {"ok": True, "response": response}
 
     def bridge_status(self) -> Dict[str, Any]:
         token = self._access_token()
         _, _, body = http("GET", "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
                           headers={"Authorization": f"Bearer {token}"})
         channel = json.loads(body)["items"][0]["snippet"]["title"]
-        return {"youtube_channel": channel}
+        return {
+            "youtube_connected": True,
+            "provider_verified": True,
+            "youtube_channel": channel,
+        }
 
     def my_videos(self) -> Dict[str, Any]:
         token = self._access_token()
