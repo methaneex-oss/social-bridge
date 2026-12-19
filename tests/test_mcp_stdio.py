@@ -11,7 +11,11 @@ class MCPStdioTests(unittest.TestCase):
     def test_initialize_and_notifications_use_newline_delimited_json(self):
         requests = [
             {"jsonrpc": "2.0", "id": "hello", "method": "initialize",
-             "params": {"protocolVersion": "2024-11-05"}},
+             "params": {
+                 "protocolVersion": "2025-11-25",
+                 "capabilities": {},
+                 "clientInfo": {"name": "stdio-test", "version": "1.0"},
+             }},
             {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
             {"jsonrpc": "2.0", "method": "ping"},
         ]
