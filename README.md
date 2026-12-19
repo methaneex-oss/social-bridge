@@ -116,7 +116,7 @@ social-bridge security list-api-keys
 social-bridge security revoke-api-key KEY_ID
 ```
 
-Scopes are `read`, `execute`, `jobs`, `connections`, and `admin`. Remote approval creation requires `admin`. For a remote deployment behind a trusted TLS reverse proxy, set `SOCIAL_BRIDGE_ALLOW_REMOTE=true` and `SOCIAL_BRIDGE_TLS_TERMINATED=true`, then bind to the appropriate interface. Remote requests must send `Authorization: Bearer YOUR_API_KEY`. The API itself does not terminate TLS. Multi-tenant isolation, rate limiting, and a production deployment review are still required before exposing it to untrusted networks.
+Scopes are `read`, `execute`, `jobs`, `connections`, and `admin`. Remote approval creation requires `admin`. For a remote deployment behind a trusted TLS reverse proxy, set `SOCIAL_BRIDGE_ALLOW_REMOTE=true` and `SOCIAL_BRIDGE_TLS_TERMINATED=true`, create at least one active API key, then bind to the appropriate interface. If the proxy forwards to loopback, the opt-in still forces bearer-key authentication for every request. Remote requests must send `Authorization: Bearer YOUR_API_KEY`. The API itself does not terminate TLS. Multi-tenant isolation, rate limiting, and a production deployment review are still required before exposing it to untrusted networks.
 
 Available endpoints:
 
@@ -138,7 +138,7 @@ Available endpoints:
 - `GET /api/v1/jobs/{job_id}`
 - `POST /api/v1/jobs/{job_id}/retry` with `{"confirm_external_state_checked": true}`
 
-The REST server supports scoped API-key authentication for remote use behind TLS termination, but still requires multi-tenant isolation, rate limiting, and production hardening.
+The REST server supports scoped API-key authentication for remote use behind TLS termination. It is currently a single-operator service: API keys are scoped clients of the same local connection store, not isolated tenants. Do not issue keys to mutually untrusted users. Multi-tenant isolation, rate limiting, audit retention, and production hardening are still required.
 
 ## Credential encryption
 
@@ -175,7 +175,7 @@ social-bridge auth complete youtube --state STATE --code CODE --account-id PROVI
 social-bridge auth refresh youtube CONNECTION_ID
 ```
 
-YouTube, TikTok, and X adapters read encrypted OAuth connection credentials. Instagram publishing also supports an encrypted manually supplied Meta Page Access Token and explicit `connection_id`; automated Meta OAuth consent, Page/Instagram account discovery, and token refresh remain incomplete. Legacy plaintext token-file fallback for YouTube, TikTok, and X remains temporarily available and emits a migration warning. Provider-side token revocation is not yet implemented generically.
+YouTube, TikTok, and X adapters read encrypted OAuth connection credentials. Instagram publishing also supports an encrypted manually supplied Meta Page Access Token and explicit `connection_id`; automated Meta OAuth consent, Page/Instagram account discovery, and token refresh remain incomplete. Legacy plaintext provider-token files are no longer loaded. Existing accounts must reconnect through the encrypted connection lifecycle. Provider-side token revocation is not yet implemented generically.
 
 ## Python SDK
 
