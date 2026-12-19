@@ -26,10 +26,12 @@ class SocialBridgeClient:
         registry=None,
         connections: ConnectionStore | None = None,
         jobs: JobQueue | None = None,
+        approvals: ApprovalStore | None = None,
     ):
         self.registry = registry or get_default_registry()
         self.connections = connections or ConnectionStore()
         self.jobs = jobs or JobQueue()
+        self.approvals = approvals or ApprovalStore(self.connections.database_path)
 
     def connectors(self, query: str | None = None) -> list[dict[str, Any]]:
         return [{
@@ -97,7 +99,7 @@ class SocialBridgeClient:
 
     def revoke_connection(self, connection_id: str, *, approval_id: str) -> None:
         """Revoke locally after consuming a one-time operator approval."""
-        ApprovalStore().consume(
+        self.approvals.consume(
             approval_id, "social_bridge", "revoke_connection",
             {"connection_id": connection_id},
         )
@@ -113,7 +115,7 @@ class SocialBridgeClient:
             if not isinstance(arguments, dict) or set(arguments) != {"connection_id"}:
                 raise ValueError("revoke_connection approval requires exactly one connection_id")
             self.connections.get_metadata(arguments["connection_id"])
-            return ApprovalStore().create(
+            return self.approvals.create(
                 "social_bridge", "revoke_connection", arguments,
                 ttl_seconds=ttl_seconds,
             )
@@ -121,7 +123,7 @@ class SocialBridgeClient:
         if not tool.requires_approval:
             raise ValueError(f"{tool_name} does not require an approval token")
         self.registry.authorize(tool_name, {**arguments, "approval_id": "pending-validation"})
-        return ApprovalStore().create(
+        return self.approvals.create(
             manifest.key, tool_name, arguments, ttl_seconds=ttl_seconds,
         )
 
