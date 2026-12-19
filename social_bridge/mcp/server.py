@@ -12,6 +12,7 @@ from social_bridge.jobs import JobQueue
 from social_bridge.auth import OAuth2Client, OAuth2Config
 from social_bridge.connections import ConnectionStore
 from social_bridge.audit import ExecutionAuditStore
+from social_bridge.approvals import ApprovalStore
 
 log = logging.getLogger(__name__)
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -189,8 +190,13 @@ def _meta_tool(name: str, arguments: dict) -> dict:
             "expires_at": item.expires_at,
         } for item in connections]}
     if name == "revoke_connection":
-        ConnectionStore().revoke(arguments["connection_id"])
-        return {"id": arguments["connection_id"], "status": "locally_revoked"}
+        connection_id = arguments["connection_id"]
+        ApprovalStore().consume(
+            arguments["approval_id"], "social_bridge", "revoke_connection",
+            {"connection_id": connection_id},
+        )
+        ConnectionStore().revoke(connection_id)
+        return {"id": connection_id, "status": "locally_revoked"}
     raise ValueError(f"Unknown meta tool: {name}")
 
 
