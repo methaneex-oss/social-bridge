@@ -6,7 +6,15 @@ import ipaddress
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_NO_REDIRECT_OPENER = build_opener(_NoRedirectHandler)
 
 
 class SocialBridgeAPIError(RuntimeError):
@@ -50,8 +58,10 @@ class RemoteSocialBridgeClient:
             headers["Authorization"] = "Bearer " + self.api_key
         request = Request(url, data=body, headers=headers, method=method)
         try:
-            with urlopen(request, timeout=self.timeout) as response:
-                raw = response.read()
+            with _NO_REDIRECT_OPENER.open(request, timeout=self.timeout) as response:
+                raw = response.read(10 * 1024 * 1024 + 1)
+                if len(raw) > 10 * 1024 * 1024:
+                    raise RuntimeError("Social Bridge API response exceeded the 10 MiB limit")
                 return json.loads(raw.decode("utf-8")) if raw else None
         except HTTPError as exc:
             raw = exc.read(1024 * 1024)
