@@ -43,7 +43,7 @@ class Worker:
             self.queue.complete(job.id, self.worker_id, result)
             log.info("Job %s completed", job.id)
         except Exception as exc:
-            log.exception("Job %s failed", job.id)
+            log.error("Job %s failed (%s)", job.id, type(exc).__name__)
             try:
                 self.queue.fail(job.id, self.worker_id, f"{type(exc).__name__}: {exc}")
             except RuntimeError:
