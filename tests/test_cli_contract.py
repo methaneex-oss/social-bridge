@@ -97,10 +97,11 @@ class CLIContractTests(unittest.TestCase):
     def test_job_inspection_redacts_approval_and_credential_fields(self):
         value = cli._redact_sensitive({
             "approval_id": "one-time-token",
-            "nested": {"api_key": "provider-secret", "caption": "safe"},
+            "nested": {"api_key": "provider-secret", "accessToken": "camel-secret", "caption": "safe"},
         })
         self.assertEqual(value["approval_id"], "[REDACTED]")
         self.assertEqual(value["nested"]["api_key"], "[REDACTED]")
+        self.assertEqual(value["nested"]["accessToken"], "[REDACTED]")
         self.assertEqual(value["nested"]["caption"], "safe")
 
     def test_approval_command_requires_explicit_confirmation(self):
