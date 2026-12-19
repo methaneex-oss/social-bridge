@@ -236,17 +236,26 @@ def _jobs_retry(args) -> int:
 
 
 def _approval_create(args) -> int:
-    registry = get_default_registry()
-    manifest, tool = registry.tool(args.tool_name)
-    if not tool.requires_approval:
-        raise ValueError(f"{args.tool_name} does not require an approval token")
     arguments = json.loads(args.arguments_json)
     if not isinstance(arguments, dict):
         raise ValueError("arguments-json must contain an object")
-    registry.authorize(args.tool_name, {**arguments, "approval_id": "pending-validation"})
-    approval_id = ApprovalStore().create(
-        manifest.key, args.tool_name, arguments, ttl_seconds=args.ttl_seconds,
-    )
+    if args.tool_name == "revoke_connection":
+        if set(arguments) != {"connection_id"}:
+            raise ValueError("revoke_connection approval requires exactly one connection_id")
+        ConnectionStore().get_metadata(arguments["connection_id"])
+        approval_id = ApprovalStore().create(
+            "social_bridge", "revoke_connection", arguments,
+            ttl_seconds=args.ttl_seconds,
+        )
+    else:
+        registry = get_default_registry()
+        manifest, tool = registry.tool(args.tool_name)
+        if not tool.requires_approval:
+            raise ValueError(f"{args.tool_name} does not require an approval token")
+        registry.authorize(args.tool_name, {**arguments, "approval_id": "pending-validation"})
+        approval_id = ApprovalStore().create(
+            manifest.key, args.tool_name, arguments, ttl_seconds=args.ttl_seconds,
+        )
     print(json.dumps({
         "tool_name": args.tool_name,
         "approval_id": approval_id,
