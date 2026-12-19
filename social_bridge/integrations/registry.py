@@ -179,7 +179,7 @@ class IntegrationRegistry:
         self._approval_store = approval_store
         self._connection_store = connection_store
 
-    def _begin_execution(self, connector, tool_name, arguments, started_at):
+    def _begin_execution(self, connector, tool_name, arguments, started_at, actor_id):
         if self._audit_store is None:
             return None
         connection_id = arguments.get("connection_id") if isinstance(arguments, dict) else None
@@ -187,7 +187,7 @@ class IntegrationRegistry:
             connection_id = None
         return self._audit_store.begin(
             connector=connector, tool_name=tool_name,
-            connection_id=connection_id, actor_id="local",
+            connection_id=connection_id, actor_id=actor_id,
             started_at=started_at,
         )
 
@@ -320,12 +320,17 @@ class IntegrationRegistry:
                     "Connected account is missing required scopes: " + ", ".join(missing)
                 )
 
-    def execute(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+    def execute(
+        self, name: str, arguments: dict[str, Any] | None = None, *,
+        actor_id: str = "local",
+    ) -> Any:
         manifest, tool = self.tool(name)
         args = {} if arguments is None else arguments
         started_at = datetime.now(timezone.utc).isoformat()
         started_clock = time.monotonic()
-        event_id = self._begin_execution(manifest.key, name, args, started_at)
+        if not isinstance(actor_id, str) or not actor_id or len(actor_id) > 128:
+            raise ValueError("actor_id must be a non-empty string of at most 128 characters")
+        event_id = self._begin_execution(manifest.key, name, args, started_at, actor_id)
         try:
             if not isinstance(args, dict):
                 raise TypeError("Tool arguments must be an object")
