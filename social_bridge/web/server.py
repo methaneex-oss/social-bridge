@@ -29,7 +29,9 @@ def _json(status: int, payload: dict):
     return status, "application/json; charset=utf-8", payload
 
 
-def route_request(method: str, target: str, body: bytes = b""):
+def route_request(
+    method: str, target: str, body: bytes = b"", *, actor_id: str = "local-rest",
+):
     parsed = urlsplit(target)
     path = parsed.path
     query = parse_qs(parsed.query)
@@ -329,7 +331,9 @@ def route_request(method: str, target: str, body: bytes = b""):
         if not isinstance(request, dict) or not isinstance(request.get("arguments", {}), dict):
             return _json(400, {"error": "invalid_request", "message": "Expected an object with an arguments object"})
         try:
-            result = registry.execute(name, request.get("arguments", {}))
+            result = registry.execute(
+                name, request.get("arguments", {}), actor_id=actor_id,
+            )
         except KeyError:
             return _json(404, {"error": "unknown_tool", "message": name})
         except PermissionError as exc:
@@ -416,7 +420,10 @@ class Handler(BaseHTTPRequestHandler):
             self._write(413, "application/json; charset=utf-8", {"error": "request_too_large"})
             return
         body = self.rfile.read(length) if length else b""
-        status, content_type, payload = route_request(method, self.path, body)
+        actor_id = f"api-key:{_identity['key_id']}" if remote or getattr(self.server, "require_api_key", False) else "local-rest"
+        status, content_type, payload = route_request(
+            method, self.path, body, actor_id=actor_id,
+        )
         self._write(status, content_type, payload)
 
     def _write(self, status: int, content_type: str, payload, extra_headers: dict | None = None):
