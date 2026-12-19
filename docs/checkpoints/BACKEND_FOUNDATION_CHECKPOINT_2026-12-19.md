@@ -4,7 +4,7 @@
 **Repository:** `methaneex-oss/social-bridge`  
 **Base:** `main` at `7195ac829513e56f2ca9a08db6318e24a42e1a0c`  
 **Working branch:** `audit/foundation-architecture-2026-12-19`  
-**Latest verified source commit:** `7704251a46a150b922624bd95f67c9506098b6b3` (later test/documentation updates are also on the branch)  
+**Latest verified source commit:** `65acda4c1bea4d1c762682ef50cc00b520e5653d`  
 **Pull request:** https://github.com/methaneex-oss/social-bridge/pull/1 (draft; do not merge yet)
 
 ## Product boundary
@@ -30,7 +30,7 @@ Social Bridge is being rebuilt as a free, open-source, provider-neutral integrat
 
 ## Verification evidence
 
-GitHub Actions workflow: **Backend CI**, run 606, commit `a4ffc1161e5765972c7137f3019527a72a7b415e`.
+GitHub Actions workflow: **Backend CI**, run 617, commit `65acda4c1bea4d1c762682ef50cc00b520e5653d`.
 
 - Python 3.10: 152 tests passed.
 - Python 3.11: 152 tests passed.
