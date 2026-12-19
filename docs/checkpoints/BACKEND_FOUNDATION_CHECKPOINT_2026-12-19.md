@@ -4,7 +4,7 @@
 **Repository:** `methaneex-oss/social-bridge`  
 **Base:** `main` at `7195ac829513e56f2ca9a08db6318e24a42e1a0c`  
 **Working branch:** `audit/foundation-architecture-2026-12-19`  
-**Latest CI-verified source commit:** `986602831a58ad3636c3d12bbdc565f94beda1dd`  
+**Latest CI-verified source commit:** `9301a1c1e6c929e02d52de64f493268404b903ed`  
 **Pull request:** https://github.com/methaneex-oss/social-bridge/pull/1 (draft; do not merge yet)
 
 ## Product boundary
@@ -32,11 +32,11 @@ Social Bridge is being rebuilt as a free, open-source, provider-neutral integrat
 
 GitHub Actions workflow: **Backend CI**, run 822, commit `986602831a58ad3636c3d12bbdc565f94beda1dd` ([run details](https://github.com/methaneex-oss/social-bridge/actions/runs/50540398645)).
 
-- Python 3.10: 191 tests passed.
-- Python 3.11: 191 tests passed.
-- Python 3.12: 191 tests passed.
-- Python 3.13: 191 tests passed.
-- Python 3.14: 191 tests passed.
+- Python 3.10: 193 tests passed.
+- Python 3.11: 193 tests passed.
+- Python 3.12: 193 tests passed.
+- Python 3.13: 193 tests passed.
+- Python 3.14: 193 tests passed.
 - Package installation and `compileall` completed successfully in each matrix job.
 
 These are automated CI tests using deterministic mocks/contracts. They do not establish that a live provider approved the app, granted the required scopes, or accepted a real account operation.
@@ -46,7 +46,7 @@ These are automated CI tests using deterministic mocks/contracts. They do not es
 | Area | Implemented | Tested | Independently verified | Accepted |
 |---|---|---|---|---|
 | Registry / tool schemas | Yes | CI contract tests pass | No external reviewer | Pending |
-| MCP protocol / dispatch | Yes; stdio only | 191-test CI matrix passes | No Claude Code/Codex live client session; no Streamable HTTP transport | Pending |
+| MCP protocol / dispatch | Yes; stdio only | 193-test CI matrix passes | No Claude Code/Codex live client session; no Streamable HTTP transport | Pending |
 | CLI | Yes | Parser/handler contract tests pass; package installs | No full clean-machine command walkthrough | Pending |
 | REST API | Yes | Route/server/security contract tests pass | No production deployment review | Pending |
 | OAuth / encrypted connections | Generic flow implemented | Simulated token endpoint and storage tests pass | No real provider OAuth/account discovery | Pending |
