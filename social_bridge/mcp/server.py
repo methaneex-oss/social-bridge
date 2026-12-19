@@ -115,7 +115,10 @@ def _meta_tool(name: str, arguments: dict) -> dict:
             "description": tool.description,
         } for manifest, tool in matches]}
     if name == "get_tool_schema":
-        _, tool = registry.tool(arguments["name"])
+        requested_name = arguments["name"]
+        if requested_name in META_SCHEMAS:
+            return META_SCHEMAS[requested_name]
+        _, tool = registry.tool(requested_name)
         return tool.public_schema()
     if name == "execute_tool":
         return registry.execute(arguments["name"], arguments["arguments"])
