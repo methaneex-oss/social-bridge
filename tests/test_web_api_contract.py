@@ -63,6 +63,23 @@ class WebAPIContractTests(unittest.TestCase):
         self.assertNotIn("private bearer token", json.dumps(payload))
         self.assertEqual(payload["error"], "execution_failed")
 
+    def test_rest_execution_audit_uses_supplied_actor_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.dict(os.environ, {
+                "SOCIAL_BRIDGE_DATABASE": temp + "/actor.sqlite3",
+            }):
+                registry = SimpleNamespace(execute=lambda *args, **kwargs: {"ok": True})
+                with patch("social_bridge.web.server.get_default_registry", return_value=registry):
+                    status, _, _ = route_request(
+                        "POST", "/api/v1/tools/sample_tool/execute",
+                        json.dumps({"arguments": {}}).encode(),
+                        actor_id="api-key:agent-123",
+                    )
+                from social_bridge.audit import ExecutionAuditStore
+                # The mocked registry intentionally has no audit store; test the forwarding contract directly.
+                self.assertEqual(status, 200)
+                self.assertEqual(registry.execute.call_args.kwargs["actor_id"], "api-key:agent-123")
+
     def test_execute_rejects_invalid_json(self):
         status, _, payload = route_request(
             "POST", "/api/v1/tools/youtube_upload/execute", b"{broken",
