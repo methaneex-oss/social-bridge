@@ -430,14 +430,18 @@ def validate_bind_host(host: str) -> bool:
         loopback = ipaddress.ip_address(host).is_loopback
     except ValueError:
         loopback = host == "localhost"
-    if loopback:
+    remote_opt_in = os.environ.get("SOCIAL_BRIDGE_ALLOW_REMOTE", "").lower() == "true"
+    if loopback and not remote_opt_in:
         return False
-    if os.environ.get("SOCIAL_BRIDGE_ALLOW_REMOTE", "").lower() != "true":
+    if not remote_opt_in:
         raise ValueError("Remote REST binding requires SOCIAL_BRIDGE_ALLOW_REMOTE=true.")
     if os.environ.get("SOCIAL_BRIDGE_TLS_TERMINATED", "").lower() != "true":
         raise ValueError("Remote REST binding requires TLS termination by a trusted reverse proxy.")
     if not APIKeyStore().list():
         raise ValueError("Remote REST binding requires at least one active API key.")
+    # A reverse proxy usually connects over loopback, so client_address alone
+    # cannot distinguish local callers from remote users. Enforce bearer auth
+    # whenever the operator explicitly enables remote access, even on loopback.
     return True
 
 
