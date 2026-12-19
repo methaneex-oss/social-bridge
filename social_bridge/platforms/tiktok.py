@@ -28,10 +28,8 @@ class TikTokError(RuntimeError):
 
 class TikTokPlatform:
     def __init__(self, connection_id: str | None = None):
-        from social_bridge.bridge_lib import connection_token_data, load_json
+        from social_bridge.bridge_lib import connection_token_data
         token_data = connection_token_data("tiktok", connection_id=connection_id)
-        if token_data is None and connection_id is None:
-            token_data = load_json("tiktok_token.json")
         if not token_data or not token_data.get("access_token"):
             raise RuntimeError("TikTok is not connected. Complete OAuth authorization first.")
         self.access_token = token_data["access_token"]
