@@ -56,7 +56,7 @@ class SocialBridgeClient:
         return {"connector": manifest.key, **tool.public_schema()}
 
     def execute(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
-        return self.registry.execute(name, arguments)
+        return self.registry.execute(name, arguments, actor_id="python-sdk")
 
     def enqueue(
         self, name: str, arguments: dict[str, Any], *,
