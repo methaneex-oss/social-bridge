@@ -220,47 +220,6 @@ def http_multipart(method, url, fields=None, files=None, headers=None):
         return status, response_headers, response_body
 
 
-def http_multipart(method, url, fields=None, files=None, headers=None):
-    """curl-backed multipart/form-data request for media upload APIs."""
-    import subprocess
-    import tempfile
-
-    with tempfile.TemporaryDirectory() as td:
-        header_path = os.path.join(td, "headers")
-        body_path = os.path.join(td, "body")
-        cmd = [
-            "curl", "-s", "--max-time", "180", "-X", method,
-            "-D", header_path, "-o", body_path, "-w", "%{http_code}",
-        ]
-        for key, value in (headers or {}).items():
-            if key.lower() != "content-type":
-                cmd += ["-H", f"{key}: {value}"]
-        for key, value in (fields or {}).items():
-            cmd += ["-F", f"{key}={value}"]
-        for field, file_info in (files or {}).items():
-            filename, content, content_type = file_info
-            file_path = os.path.join(td, f"upload-{len(os.listdir(td))}")
-            with open(file_path, "wb") as output:
-                output.write(content)
-            cmd += ["-F", f"{field}=@{file_path};filename={filename};type={content_type}"]
-        cmd.append(url)
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode != 0:
-            raise RuntimeError(f"curl multipart failed {result.returncode}: {result.stderr[:400]}")
-        status = int(result.stdout.strip()[-3:])
-        response_headers = {}
-        if os.path.exists(header_path):
-            for line in open(header_path, errors="ignore").read().splitlines():
-                if ": " in line:
-                    key, value = line.split(": ", 1)
-                    response_headers[key] = value.strip()
-        body = open(body_path, "rb").read() if os.path.exists(body_path) else b""
-        if status >= 400:
-            raise RuntimeError(
-                f"HTTP {status} {method} {url.split('?')[0]}: "
-                f"{body.decode('utf-8', 'replace')[:800]}"
-            )
-        return status, response_headers, body
 
 
 def connection_token_data(connector, connection_id=None):
