@@ -41,7 +41,7 @@ Official references:
 - https://developers.facebook.com/docs/instagram-platform/content-publishing/
 - https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login/comments/
 
-Instagram Page discovery and Page Access Token exchange have not yet been migrated into the generic OAuth connection lifecycle. Follow-list lookup is not exposed by the supported Graph API path used here; Social Bridge disables follow-gated automation rather than guessing.
+Automated Instagram Page discovery and Page Access Token exchange have not yet been migrated into the generic OAuth connection lifecycle. The separately documented manual encrypted Page-token connection path is supported. Follow-list lookup is not exposed by the supported Graph API path used here; Social Bridge disables follow-gated automation rather than guessing.
 
 ## Instagram / Meta
 
