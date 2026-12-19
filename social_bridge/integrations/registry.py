@@ -44,6 +44,10 @@ class ToolDefinition:
             raise ValueError("Read-only tools cannot require write approval")
         if self.risk_level in ("write", "destructive") and not self.requires_approval:
             raise ValueError("Write and destructive tools must require operator approval")
+        if not isinstance(self.required_scopes, tuple) or any(
+            not isinstance(scope, str) or not scope for scope in self.required_scopes
+        ):
+            raise ValueError("required_scopes must be a tuple of non-empty strings")
         if self.requires_approval:
             properties = self.input_schema.get("properties", {})
             required = self.input_schema.get("required", [])
@@ -96,6 +100,12 @@ class ConnectorManifest:
             raise ValueError("Connector categories must contain non-empty strings")
         if any(not isinstance(item, str) or not item for item in self.auth_methods):
             raise ValueError("Connector auth_methods must contain non-empty strings")
+        if not isinstance(self.tools, tuple) or any(
+            not isinstance(tool, ToolDefinition) for tool in self.tools
+        ):
+            raise TypeError("Connector tools must be a tuple of ToolDefinition values")
+        if self.docs_url is not None and not isinstance(self.docs_url, str):
+            raise ValueError("Connector docs_url must be a string when supplied")
         names = [tool.name for tool in self.tools]
         if len(names) != len(set(names)):
             raise ValueError(f"Duplicate tool names in connector {self.key}")
